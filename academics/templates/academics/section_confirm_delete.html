@@ -1,0 +1,13 @@
+{% extends 'academics/base.html' %}
+{% block page_title %}Delete Section{% endblock %}
+
+{% block academics_content %}
+<div class="card shadow-sm p-4">
+    <p>Delete <strong>{{ object }}</strong>?</p>
+    <form method="post">
+        {% csrf_token %}
+        <button class="btn btn-danger">Yes, delete</button>
+        <a class="btn btn-secondary" href="{% url 'academics:section_list' %}">Cancel</a>
+    </form>
+</div>
+{% endblock %}

@@ -1,0 +1,29 @@
+{% extends 'academics/base.html' %}
+{% block page_title %}Sections{% endblock %}
+
+{% block page_actions %}
+<a class="btn btn-primary btn-sm" href="{% url 'academics:section_add' %}">+ Add Section</a>
+{% endblock %}
+
+{% block academics_content %}
+<table class="table table-striped bg-white">
+    <thead><tr><th>#</th><th>Class</th><th>Section</th><th>Capacity</th><th>Room</th><th></th></tr></thead>
+    <tbody>
+        {% for s in sections %}
+        <tr>
+            <td>{{ forloop.counter }}</td>
+            <td>{{ s.class_obj.name }}</td>
+            <td>{{ s.name }}</td>
+            <td>{{ s.capacity }}</td>
+            <td>{{ s.room_no|default:"—" }}</td>
+            <td class="text-end">
+                <a class="btn btn-sm btn-outline-primary" href="{% url 'academics:section_edit' s.pk %}">Edit</a>
+                <a class="btn btn-sm btn-outline-danger"  href="{% url 'academics:section_delete' s.pk %}">Delete</a>
+            </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="6" class="text-center text-muted">No sections yet.</td></tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endblock %}

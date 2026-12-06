@@ -1,0 +1,21 @@
+{% extends 'students/base.html' %}
+{% block page_title %}{{ homework.title }}{% endblock %}
+
+{% block students_content %}
+<div class="card shadow-sm p-4">
+    <h5>{{ homework.title }}</h5>
+    <small class="text-muted">
+        {{ homework.class_subject.subject.name }} ·
+        {{ homework.teacher.user.get_full_name }} ·
+        Assigned {{ homework.assigned_on }} · Due {{ homework.due_date }}
+    </small>
+    <hr>
+    <p>{{ homework.description|linebreaks }}</p>
+    {% if homework.attachment %}
+        <a class="btn btn-sm btn-outline-primary" href="{{ homework.attachment.url }}" target="_blank">
+            📎 Download Attachment
+        </a>
+    {% endif %}
+</div>
+<a class="btn btn-secondary mt-3" href="{% url 'students:homework_list' %}">Back</a>
+{% endblock %}

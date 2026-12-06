@@ -1,0 +1,22 @@
+{% extends 'students/base.html' %}
+{% block page_title %}My Tests{% endblock %}
+
+{% block students_content %}
+<table class="table table-striped bg-white shadow-sm">
+    <thead><tr><th>#</th><th>Title</th><th>Subject</th><th>Date</th><th>Full</th><th>Pass</th></tr></thead>
+    <tbody>
+        {% for t in tests %}
+        <tr>
+            <td>{{ forloop.counter }}</td>
+            <td>{{ t.title }}</td>
+            <td>{{ t.class_subject.subject.name }}</td>
+            <td>{{ t.date }}</td>
+            <td>{{ t.full_marks }}</td>
+            <td>{{ t.pass_marks }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="6" class="text-center text-muted">No tests yet.</td></tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endblock %}

@@ -1,0 +1,21 @@
+{% extends 'teachers/base.html' %}
+{% block page_title %}Test Marks{% endblock %}
+
+{% block teachers_content %}
+<table class="table table-striped bg-white shadow-sm">
+    <thead><tr><th>#</th><th>Test</th><th>Student</th><th>Marks</th><th>Remarks</th></tr></thead>
+    <tbody>
+        {% for m in marks %}
+        <tr>
+            <td>{{ forloop.counter }}</td>
+            <td>{{ m.test.title }}</td>
+            <td>{{ m.student.get_full_name }}</td>
+            <td>{{ m.marks }}</td>
+            <td>{{ m.remarks|default:"—" }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="5" class="text-center text-muted">No marks yet.</td></tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endblock %}

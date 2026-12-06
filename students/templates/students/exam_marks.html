@@ -1,0 +1,28 @@
+{% extends 'students/base.html' %}
+{% block page_title %}My Exam Marks{% endblock %}
+
+{% block students_content %}
+<table class="table table-striped bg-white shadow-sm">
+    <thead><tr><th>#</th><th>Exam</th><th>Subject</th><th>Year</th><th>Marks</th><th>Absent</th></tr></thead>
+    <tbody>
+        {% for m in marks %}
+        <tr>
+            <td>{{ forloop.counter }}</td>
+            <td>{{ m.submission.exam_name }}</td>
+            <td>{{ m.submission.class_subject.subject.name }}</td>
+            <td>{{ m.submission.academic_year.name }}</td>
+            <td>
+                {% if m.is_absent %}
+                    <span class="badge bg-secondary">ABSENT</span>
+                {% else %}
+                    {{ m.marks }}
+                {% endif %}
+            </td>
+            <td>{{ m.is_absent|yesno:"Yes,No" }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="6" class="text-center text-muted">No exam marks published yet.</td></tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endblock %}

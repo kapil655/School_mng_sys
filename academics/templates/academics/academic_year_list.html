@@ -1,0 +1,29 @@
+{% extends 'academics/base.html' %}
+{% block page_title %}Academic Years{% endblock %}
+
+{% block page_actions %}
+<a class="btn btn-primary btn-sm" href="{% url 'academics:academic_year_add' %}">+ Add Year</a>
+{% endblock %}
+
+{% block academics_content %}
+<table class="table table-striped bg-white">
+    <thead><tr><th>#</th><th>Name</th><th>Start</th><th>End</th><th>Current</th><th></th></tr></thead>
+    <tbody>
+        {% for y in years %}
+        <tr>
+            <td>{{ forloop.counter }}</td>
+            <td>{{ y.name }}</td>
+            <td>{{ y.start_date }}</td>
+            <td>{{ y.end_date }}</td>
+            <td>{% if y.is_current %}<span class="badge bg-success">Current</span>{% endif %}</td>
+            <td class="text-end">
+                <a class="btn btn-sm btn-outline-primary" href="{% url 'academics:academic_year_edit' y.pk %}">Edit</a>
+                <a class="btn btn-sm btn-outline-danger"  href="{% url 'academics:academic_year_delete' y.pk %}">Delete</a>
+            </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="6" class="text-center text-muted">No academic years yet.</td></tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endblock %}

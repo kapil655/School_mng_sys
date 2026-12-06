@@ -1,0 +1,52 @@
+{% extends 'teachers/base.html' %}
+{% block page_title %}Teacher Dashboard{% endblock %}
+
+{% block teachers_content %}
+<div class="row g-3">
+    <div class="col-md-3">
+        <div class="card text-center shadow-sm">
+            <div class="card-body">
+                <h2>{{ students_count }}</h2>
+                <small class="text-muted">Students</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-center shadow-sm">
+            <div class="card-body">
+                <h2>{{ class_subjects|length }}</h2>
+                <small class="text-muted">My Classes</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-center shadow-sm">
+            <div class="card-body">
+                <h2>{{ pending_submissions }}</h2>
+                <small class="text-muted">Pending Submissions</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <a href="{% url 'teachers:exam_mark_list' %}" class="card text-center text-decoration-none shadow-sm">
+            <div class="card-body">
+                <h2>→</h2>
+                <small class="text-muted">Submit Exam Marks</small>
+            </div>
+        </a>
+    </div>
+</div>
+
+<hr>
+<h6 class="text-muted">My assigned class-subjects</h6>
+<ul class="list-group shadow-sm">
+    {% for cs in class_subjects %}
+        <li class="list-group-item d-flex justify-content-between">
+            <span>{{ cs.class_obj.name }} · {{ cs.subject.name }} · {{ cs.academic_year.name }}</span>
+            <span class="badge bg-secondary">{{ cs.full_marks }} marks</span>
+        </li>
+    {% empty %}
+        <li class="list-group-item text-muted">No classes assigned yet. Ask admin.</li>
+    {% endfor %}
+</ul>
+{% endblock %}

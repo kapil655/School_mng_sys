@@ -1,0 +1,38 @@
+{% extends 'students/base.html' %}
+{% block page_title %}Student Dashboard{% endblock %}
+
+{% block students_content %}
+<p class="text-muted">Welcome, <strong>{{ student.user.get_full_name }}</strong> · Roll #{{ student.roll_number }}</p>
+
+<div class="row g-3">
+    <div class="col-md-3">
+        <div class="card text-center shadow-sm">
+            <div class="card-body"><h2>{{ grade_count }}</h2><small class="text-muted">Grades</small></div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-center shadow-sm">
+            <div class="card-body"><h2>{{ feedback_count }}</h2><small class="text-muted">Feedbacks</small></div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-center shadow-sm">
+            <div class="card-body"><h2>{{ homework_count }}</h2><small class="text-muted">Active Homework</small></div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-center shadow-sm">
+            <div class="card-body"><h2>{{ test_count }}</h2><small class="text-muted">Tests</small></div>
+        </div>
+    </div>
+</div>
+
+<hr>
+<h6 class="text-muted">Quick links</h6>
+<div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-sm btn-outline-primary" href="{% url 'students:homework_list' %}">View Homework</a>
+    <a class="btn btn-sm btn-outline-success" href="{% url 'students:grades' %}">View Grades</a>
+    <a class="btn btn-sm btn-outline-info"    href="{% url 'students:test_marks' %}">View Test Marks</a>
+    <a class="btn btn-sm btn-outline-warning" href="{% url 'students:exam_marks' %}">View Exam Marks</a>
+</div>
+{% endblock %}

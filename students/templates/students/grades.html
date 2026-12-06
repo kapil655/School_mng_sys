@@ -1,0 +1,21 @@
+{% extends 'students/base.html' %}
+{% block page_title %}My Grades{% endblock %}
+
+{% block students_content %}
+<table class="table table-striped bg-white shadow-sm">
+    <thead><tr><th>#</th><th>Subject</th><th>Term</th><th>Grade</th><th>Remarks</th></tr></thead>
+    <tbody>
+        {% for g in grades %}
+        <tr>
+            <td>{{ forloop.counter }}</td>
+            <td>{{ g.class_subject.class_obj.name }} · {{ g.class_subject.subject.name }}</td>
+            <td>{{ g.get_term_display }}</td>
+            <td><span class="badge bg-primary">{{ g.grade }}</span></td>
+            <td>{{ g.remarks|default:"—" }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="5" class="text-center text-muted">No grades yet.</td></tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endblock %}

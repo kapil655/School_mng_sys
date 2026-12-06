@@ -1,0 +1,29 @@
+{% extends 'students/base.html' %}
+{% block page_title %}My Test Marks{% endblock %}
+
+{% block students_content %}
+<table class="table table-striped bg-white shadow-sm">
+    <thead><tr><th>#</th><th>Test</th><th>Subject</th><th>Date</th><th>Marks</th><th>Full</th><th>Remarks</th></tr></thead>
+    <tbody>
+        {% for m in marks %}
+        <tr>
+            <td>{{ forloop.counter }}</td>
+            <td>{{ m.test.title }}</td>
+            <td>{{ m.test.class_subject.subject.name }}</td>
+            <td>{{ m.test.date }}</td>
+            <td>
+                {% if m.marks >= m.test.pass_marks %}
+                    <span class="badge bg-success">{{ m.marks }}</span>
+                {% else %}
+                    <span class="badge bg-danger">{{ m.marks }}</span>
+                {% endif %}
+            </td>
+            <td>{{ m.test.full_marks }}</td>
+            <td>{{ m.remarks|default:"—" }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7" class="text-center text-muted">No test marks yet.</td></tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endblock %}

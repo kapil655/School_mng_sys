@@ -1,0 +1,27 @@
+{% extends 'students/base.html' %}
+{% block page_title %}My Homework{% endblock %}
+
+{% block students_content %}
+<table class="table table-striped bg-white shadow-sm">
+    <thead><tr><th>#</th><th>Title</th><th>Subject</th><th>Assigned</th><th>Due</th><th></th></tr></thead>
+    <tbody>
+        {% for h in homeworks %}
+        <tr>
+            <td>{{ forloop.counter }}</td>
+            <td>{{ h.title }}</td>
+            <td>{{ h.class_subject.subject.name }}</td>
+            <td>{{ h.assigned_on }}</td>
+            <td>
+                {% if h.due_date < now %}<span class="badge bg-danger">{{ h.due_date }}</span>
+                {% else %}{{ h.due_date }}{% endif %}
+            </td>
+            <td class="text-end">
+                <a class="btn btn-sm btn-outline-primary" href="{% url 'students:homework_detail' h.pk %}">View</a>
+            </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="6" class="text-center text-muted">No homework assigned yet.</td></tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endblock %}

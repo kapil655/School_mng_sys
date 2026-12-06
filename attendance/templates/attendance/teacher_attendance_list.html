@@ -1,0 +1,39 @@
+{% extends 'attendance/base.html' %}
+{% block page_title %}Teacher Attendance{% endblock %}
+
+{% block attendance_content %}
+<form method="get" class="card shadow-sm p-3 mb-3">
+    <div class="row g-2 align-items-end">
+        <div class="col-md-4">
+            <label class="form-label">Date</label>
+            <input type="date" name="date" value="{{ selected_date }}" class="form-control">
+        </div>
+        <div class="col-md-2">
+            <button class="btn btn-primary w-100">Filter</button>
+        </div>
+    </div>
+</form>
+
+<table class="table table-striped bg-white shadow-sm">
+    <thead><tr><th>#</th><th>Teacher</th><th>Employee ID</th><th>Date</th><th>Status</th><th>Remarks</th></tr></thead>
+    <tbody>
+        {% for r in records %}
+        <tr>
+            <td>{{ forloop.counter }}</td>
+            <td>{{ r.teacher.user.get_full_name }}</td>
+            <td>{{ r.teacher.employee_id }}</td>
+            <td>{{ r.date }}</td>
+            <td>
+                {% if r.status == 'P' %}<span class="badge bg-success">Present</span>
+                {% elif r.status == 'A' %}<span class="badge bg-danger">Absent</span>
+                {% elif r.status == 'L' %}<span class="badge bg-warning text-dark">Late</span>
+                {% else %}<span class="badge bg-secondary">Leave</span>{% endif %}
+            </td>
+            <td>{{ r.remarks|default:"—" }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="6" class="text-center text-muted">No records found.</td></tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endblock %}

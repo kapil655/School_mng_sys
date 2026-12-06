@@ -1,0 +1,34 @@
+{% extends 'accounts/base.html' %}
+{% block title %}Dashboard{% endblock %}
+
+{% block content %}
+<h3>Hello, {{ user.get_full_name|default:user.email }} 👋</h3>
+<p class="text-muted">Role: <span class="badge bg-primary">{{ user.get_role_display }}</span></p>
+
+<div class="row g-3 mt-3">
+    <div class="col-md-4">
+        <a class="card text-decoration-none text-dark" href="{% url 'accounts:profile' %}">
+            <div class="card-body">
+                <h5>Profile</h5>
+                <p class="mb-0 text-muted">View your profile</p>
+            </div>
+        </a>
+    </div>
+    <div class="col-md-4">
+        <a class="card text-decoration-none text-dark" href="{% url 'accounts:profile_edit' %}">
+            <div class="card-body">
+                <h5>Edit Profile</h5>
+                <p class="mb-0 text-muted">Update personal info</p>
+            </div>
+        </a>
+    </div>
+    <div class="col-md-4">
+        <a class="card text-decoration-none text-dark" href="{% url 'accounts:password_change' %}">
+            <div class="card-body">
+                <h5>Change Password</h5>
+                <p class="mb-0 text-muted">Update credentials</p>
+            </div>
+        </a>
+    </div>
+</div>
+{% endblock %}

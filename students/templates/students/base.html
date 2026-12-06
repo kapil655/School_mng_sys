@@ -1,0 +1,30 @@
+{% extends 'accounts/base.html' %}
+
+{% block content %}
+<div class="row">
+    <!-- Sidebar -->
+    <div class="col-md-3">
+        <div class="list-group shadow-sm">
+            <a class="list-group-item list-group-item-action" href="{% url 'students:dashboard' %}">🏠 Dashboard</a>
+            <a class="list-group-item list-group-item-action" href="{% url 'students:profile' %}">👤 Profile</a>
+            <a class="list-group-item list-group-item-action" href="{% url 'students:my_class' %}">🏫 My Class</a>
+            <a class="list-group-item list-group-item-action" href="{% url 'students:my_subjects' %}">📚 My Subjects</a>
+            <a class="list-group-item list-group-item-action" href="{% url 'students:grades' %}">📊 Grades</a>
+            <a class="list-group-item list-group-item-action" href="{% url 'students:feedback' %}">💬 Feedback</a>
+            <a class="list-group-item list-group-item-action" href="{% url 'students:homework_list' %}">📝 Homework</a>
+            <a class="list-group-item list-group-item-action" href="{% url 'students:test_list' %}">🧪 Tests</a>
+            <a class="list-group-item list-group-item-action" href="{% url 'students:test_marks' %}">✏️ Test Marks</a>
+            <a class="list-group-item list-group-item-action" href="{% url 'students:exam_marks' %}">🎯 Exam Marks</a>
+        </div>
+    </div>
+
+    <!-- Content -->
+    <div class="col-md-9">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h4 class="mb-0">{% block page_title %}Student{% endblock %}</h4>
+            <div>{% block page_actions %}{% endblock %}</div>
+        </div>
+        {% block students_content %}{% endblock %}
+    </div>
+</div>
+{% endblock %}

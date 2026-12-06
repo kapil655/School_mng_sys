@@ -1,0 +1,44 @@
+{% extends 'attendance/base.html' %}
+{% block page_title %}My Attendance{% endblock %}
+
+{% block attendance_content %}
+
+<!-- Stats -->
+<div class="row g-3 mb-3">
+    <div class="col-md-3"><div class="card text-center shadow-sm"><div class="card-body">
+        <h2>{{ pct }}%</h2><small class="text-muted">Attendance</small>
+    </div></div></div>
+    <div class="col-md-3"><div class="card text-center shadow-sm"><div class="card-body">
+        <h2 class="text-success">{{ present }}</h2><small class="text-muted">Present</small>
+    </div></div></div>
+    <div class="col-md-3"><div class="card text-center shadow-sm"><div class="card-body">
+        <h2 class="text-danger">{{ absent }}</h2><small class="text-muted">Absent</small>
+    </div></div></div>
+    <div class="col-md-3"><div class="card text-center shadow-sm"><div class="card-body">
+        <h2 class="text-warning">{{ late }}</h2><small class="text-muted">Late</small>
+    </div></div></div>
+</div>
+
+<!-- History -->
+<table class="table table-striped bg-white shadow-sm">
+    <thead><tr><th>#</th><th>Date</th><th>Section</th><th>Status</th><th>Remarks</th></tr></thead>
+    <tbody>
+        {% for r in records %}
+        <tr>
+            <td>{{ forloop.counter }}</td>
+            <td>{{ r.date }}</td>
+            <td>{{ r.section }}</td>
+            <td>
+                {% if r.status == 'P' %}<span class="badge bg-success">Present</span>
+                {% elif r.status == 'A' %}<span class="badge bg-danger">Absent</span>
+                {% elif r.status == 'L' %}<span class="badge bg-warning text-dark">Late</span>
+                {% else %}<span class="badge bg-secondary">Leave</span>{% endif %}
+            </td>
+            <td>{{ r.remarks|default:"—" }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="5" class="text-center text-muted">No attendance records yet.</td></tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endblock %}

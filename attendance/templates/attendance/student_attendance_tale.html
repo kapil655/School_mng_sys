@@ -1,0 +1,78 @@
+{% extends 'attendance/base.html' %}
+{% block page_title %}Take Student Attendance{% endblock %}
+
+{% block attendance_content %}
+
+<form method="get" class="card shadow-sm p-3 mb-3">
+    <div class="row g-2 align-items-end">
+        <div class="col-md-5">
+            <label class="form-label">Section</label>
+            <select name="section" class="form-select" required>
+                <option value="">— select section —</option>
+                {% for s in form.section.field.queryset %}
+                    <option value="{{ s.id }}" {% if selected_section == s.id|stringformat:'s' %}selected{% endif %}>
+                        {{ s.class_obj.name }} — {{ s.name }}
+                    </option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-4">
+            <label class="form-label">Date</label>
+            <input type="date" name="date" class="form-control"
+                   value="{{ selected_date|default:'' }}" required>
+        </div>
+        <div class="col-md-3">
+            <button class="btn btn-primary w-100">Load Students</button>
+        </div>
+    </div>
+</form>
+
+{% if rows %}
+<form method="post" class="card shadow-sm p-3">
+    {% csrf_token %}
+    <input type="hidden" name="section" value="{{ selected_section }}">
+    <input type="hidden" name="date" value="{{ selected_date }}">
+
+    <div class="d-flex justify-content-between mb-2">
+        <strong>Mark attendance for {{ selected_date }}</strong>
+        <div class="d-flex gap-2">
+            <button type="button" class="btn btn-sm btn-outline-success" onclick="setAll('P')">All Present</button>
+            <button type="button" class="btn btn-sm btn-outline-danger"  onclick="setAll('A')">All Absent</button>
+        </div>
+    </div>
+
+    <table class="table table-striped bg-white align-middle">
+        <thead>
+            <tr><th>#</th><th>Student</th><th style="width:160px;">Status</th><th>Remarks</th></tr>
+        </thead>
+        <tbody>
+            {% for row in rows %}
+            <tr>
+                <td>{{ forloop.counter }}</td>
+                <td>{{ row.student.get_full_name }}</td>
+                <td>
+                    <select name="status_{{ row.student.id }}" class="form-select form-select-sm status-select">
+                        <option value="P"   {% if row.status == 'P' %}selected{% endif %}>Present</option>
+                        <option value="A"   {% if row.status == 'A' %}selected{% endif %}>Absent</option>
+                        <option value="L"   {% if row.status == 'L' %}selected{% endif %}>Late</option>
+                        <option value="LVE" {% if row.status == 'LVE' %}selected{% endif %}>Leave</option>
+                    </select>
+                </td>
+                <td>
+                    <input type="text" name="remarks_{{ row.student.id }}" class="form-control form-control-sm"
+                           value="{{ row.remarks }}" placeholder="optional">
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    <button class="btn btn-primary">💾 Save Attendance</button>
+</form>
+
+<script>
+function setAll(value) {
+    document.querySelectorAll('.status-select').forEach(s => s.value = value);
+}
+</script>
+{% endif %}
+{% endblock %}

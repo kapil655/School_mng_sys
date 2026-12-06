@@ -1,0 +1,28 @@
+{% extends 'teachers/base.html' %}
+{% block page_title %}Tests{% endblock %}
+{% block page_actions %}<a class="btn btn-primary btn-sm" href="{% url 'teachers:test_add' %}">+ New Test</a>{% endblock %}
+
+{% block teachers_content %}
+<table class="table table-striped bg-white shadow-sm">
+    <thead><tr><th>#</th><th>Title</th><th>Subject</th><th>Date</th><th>Full</th><th>Pass</th><th></th></tr></thead>
+    <tbody>
+        {% for t in tests %}
+        <tr>
+            <td>{{ forloop.counter }}</td>
+            <td>{{ t.title }}</td>
+            <td>{{ t.class_subject.class_obj.name }} · {{ t.class_subject.subject.name }}</td>
+            <td>{{ t.date }}</td>
+            <td>{{ t.full_marks }}</td>
+            <td>{{ t.pass_marks }}</td>
+            <td class="text-end">
+                <a class="btn btn-sm btn-outline-success" href="{% url 'teachers:test_mark_add' t.pk %}">Enter Marks</a>
+                <a class="btn btn-sm btn-outline-primary" href="{% url 'teachers:test_edit' t.pk %}">Edit</a>
+                <a class="btn btn-sm btn-outline-danger"  href="{% url 'teachers:test_delete' t.pk %}">Delete</a>
+            </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7" class="text-center text-muted">No tests yet.</td></tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endblock %}

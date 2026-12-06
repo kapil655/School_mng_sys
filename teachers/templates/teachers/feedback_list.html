@@ -1,0 +1,20 @@
+{% extends 'teachers/base.html' %}
+{% block page_title %}Feedback{% endblock %}
+{% block page_actions %}<a class="btn btn-primary btn-sm" href="{% url 'teachers:feedback_add' %}">+ New Feedback</a>{% endblock %}
+
+{% block teachers_content %}
+{% for f in feedbacks %}
+<div class="card shadow-sm mb-2">
+    <div class="card-body">
+        <div class="d-flex justify-content-between">
+            <h6 class="mb-1">{{ f.title }} — {{ f.student.get_full_name }}</h6>
+            <span class="badge {{ f.is_positive|yesno:'bg-success,bg-warning' }}">{{ f.is_positive|yesno:"Positive,Neutral" }}</span>
+        </div>
+        <small class="text-muted">{{ f.class_subject }} · {{ f.created_at|date:"d M Y" }}</small>
+        <p class="mt-2 mb-0">{{ f.message }}</p>
+    </div>
+</div>
+{% empty %}
+<p class="text-muted">No feedback given yet.</p>
+{% endfor %}
+{% endblock %}

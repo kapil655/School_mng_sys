@@ -1,0 +1,22 @@
+{% extends 'teachers/base.html' %}
+{% block page_title %}My Classes{% endblock %}
+
+{% block teachers_content %}
+<div class="row g-3">
+    {% for cs in class_subjects %}
+    <div class="col-md-4">
+        <div class="card shadow-sm">
+            <div class="card-body">
+                <h5 class="mb-1">{{ cs.class_obj.name }} — {{ cs.subject.name }}</h5>
+                <small class="text-muted">{{ cs.academic_year.name }}</small>
+                <hr>
+                <p class="mb-1 small">Full Marks: {{ cs.full_marks }}</p>
+                <p class="mb-0 small">Pass Marks: {{ cs.pass_marks }}</p>
+            </div>
+        </div>
+    </div>
+    {% empty %}
+    <div class="col-12"><p class="text-muted">No assigned classes.</p></div>
+    {% endfor %}
+</div>
+{% endblock %}

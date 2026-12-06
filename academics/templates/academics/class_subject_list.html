@@ -1,0 +1,31 @@
+{% extends 'academics/base.html' %}
+{% block page_title %}Class–Subject Mapping{% endblock %}
+
+{% block page_actions %}
+<a class="btn btn-primary btn-sm" href="{% url 'academics:class_subject_add' %}">+ Assign Subject</a>
+{% endblock %}
+
+{% block academics_content %}
+<table class="table table-striped bg-white">
+    <thead><tr><th>#</th><th>Class</th><th>Subject</th><th>Year</th><th>Full</th><th>Pass</th><th>Optional</th><th></th></tr></thead>
+    <tbody>
+        {% for cs in class_subjects %}
+        <tr>
+            <td>{{ forloop.counter }}</td>
+            <td>{{ cs.class_obj.name }}</td>
+            <td>{{ cs.subject.name }}</td>
+            <td>{{ cs.academic_year.name }}</td>
+            <td>{{ cs.full_marks }}</td>
+            <td>{{ cs.pass_marks }}</td>
+            <td>{{ cs.is_optional|yesno:"Yes,No" }}</td>
+            <td class="text-end">
+                <a class="btn btn-sm btn-outline-primary" href="{% url 'academics:class_subject_edit' cs.pk %}">Edit</a>
+                <a class="btn btn-sm btn-outline-danger"  href="{% url 'academics:class_subject_delete' cs.pk %}">Delete</a>
+            </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="8" class="text-center text-muted">No mappings yet.</td></tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endblock %}

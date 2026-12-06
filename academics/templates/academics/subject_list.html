@@ -1,0 +1,28 @@
+{% extends 'academics/base.html' %}
+{% block page_title %}Subjects{% endblock %}
+
+{% block page_actions %}
+<a class="btn btn-primary btn-sm" href="{% url 'academics:subject_add' %}">+ Add Subject</a>
+{% endblock %}
+
+{% block academics_content %}
+<table class="table table-striped bg-white">
+    <thead><tr><th>#</th><th>Name</th><th>Code</th><th>Elective</th><th></th></tr></thead>
+    <tbody>
+        {% for s in subjects %}
+        <tr>
+            <td>{{ forloop.counter }}</td>
+            <td>{{ s.name }}</td>
+            <td>{{ s.code }}</td>
+            <td>{{ s.is_elective|yesno:"Yes,No" }}</td>
+            <td class="text-end">
+                <a class="btn btn-sm btn-outline-primary" href="{% url 'academics:subject_edit' s.pk %}">Edit</a>
+                <a class="btn btn-sm btn-outline-danger"  href="{% url 'academics:subject_delete' s.pk %}">Delete</a>
+            </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="5" class="text-center text-muted">No subjects yet.</td></tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endblock %}

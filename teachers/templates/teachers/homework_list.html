@@ -1,0 +1,27 @@
+{% extends 'teachers/base.html' %}
+{% block page_title %}Homework{% endblock %}
+{% block page_actions %}<a class="btn btn-primary btn-sm" href="{% url 'teachers:homework_add' %}">+ Assign Homework</a>{% endblock %}
+
+{% block teachers_content %}
+<table class="table table-striped bg-white shadow-sm">
+    <thead><tr><th>#</th><th>Title</th><th>Subject</th><th>Assigned</th><th>Due</th><th>Active</th><th></th></tr></thead>
+    <tbody>
+        {% for h in homeworks %}
+        <tr>
+            <td>{{ forloop.counter }}</td>
+            <td>{{ h.title }}</td>
+            <td>{{ h.class_subject.class_obj.name }} · {{ h.class_subject.subject.name }}</td>
+            <td>{{ h.assigned_on }}</td>
+            <td>{{ h.due_date }}</td>
+            <td>{{ h.is_active|yesno:"✅,❌" }}</td>
+            <td class="text-end">
+                <a class="btn btn-sm btn-outline-primary" href="{% url 'teachers:homework_edit' h.pk %}">Edit</a>
+                <a class="btn btn-sm btn-outline-danger"  href="{% url 'teachers:homework_delete' h.pk %}">Delete</a>
+            </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7" class="text-center text-muted">No homework yet.</td></tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endblock %}  

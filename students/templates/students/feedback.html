@@ -1,0 +1,23 @@
+{% extends 'students/base.html' %}
+{% block page_title %}Teacher Feedback{% endblock %}
+
+{% block students_content %}
+{% for f in feedbacks %}
+<div class="card shadow-sm mb-2">
+    <div class="card-body">
+        <div class="d-flex justify-content-between">
+            <h6 class="mb-1">{{ f.title }}</h6>
+            <span class="badge {{ f.is_positive|yesno:'bg-success,bg-warning' }}">
+                {{ f.is_positive|yesno:"Positive,Neutral" }}
+            </span>
+        </div>
+        <small class="text-muted">
+            {{ f.class_subject.subject.name }} · {{ f.teacher.user.get_full_name }} · {{ f.created_at|date:"d M Y" }}
+        </small>
+        <p class="mt-2 mb-0">{{ f.message }}</p>
+    </div>
+</div>
+{% empty %}
+<p class="text-muted">No feedback received yet.</p>
+{% endfor %}
+{% endblock %}

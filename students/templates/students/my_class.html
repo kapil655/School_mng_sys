@@ -1,0 +1,17 @@
+{% extends 'students/base.html' %}
+{% block page_title %}My Class{% endblock %}
+
+{% block students_content %}
+<div class="card shadow-sm p-4">
+    {% if section %}
+        <h5>{{ section }}</h5>
+        <p class="mb-1"><strong>Class:</strong> {{ section.class_obj.name }}</p>
+        <p class="mb-1"><strong>Section:</strong> {{ section.name }}</p>
+        <p class="mb-1"><strong>Room:</strong> {{ section.room_no|default:"—" }}</p>
+        <p class="mb-1"><strong>Academic Year:</strong> {{ academic_year.name|default:"—" }}</p>
+        <p class="mb-0"><strong>Capacity:</strong> {{ section.capacity }}</p>
+    {% else %}
+        <p class="text-muted mb-0">You have not been assigned to a section yet. Contact admin.</p>
+    {% endif %}
+</div>
+{% endblock %}

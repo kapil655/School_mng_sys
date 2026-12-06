@@ -1,0 +1,20 @@
+{% extends 'teachers/base.html' %}
+{% block page_title %}Students{% endblock %}
+
+{% block teachers_content %}
+<table class="table table-striped bg-white shadow-sm">
+    <thead><tr><th>#</th><th>Name</th><th>Email</th><th>Phone</th></tr></thead>
+    <tbody>
+        {% for s in students %}
+        <tr>
+            <td>{{ forloop.counter }}</td>
+            <td>{{ s.get_full_name }}</td>
+            <td>{{ s.email }}</td>
+            <td>{{ s.phone|default:"—" }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="4" class="text-center text-muted">No students yet.</td></tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endblock %}

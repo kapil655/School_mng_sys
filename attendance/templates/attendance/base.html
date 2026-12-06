@@ -1,0 +1,30 @@
+{% extends 'accounts/base.html' %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-3">
+        <div class="list-group shadow-sm">
+            <a class="list-group-item list-group-item-action" href="{% url 'attendance:dashboard' %}">🏠 Attendance Home</a>
+
+            {% if user.role == 'TEACHER' %}
+                <a class="list-group-item list-group-item-action" href="{% url 'attendance:take_student' %}">✏️ Take Student Attendance</a>
+                <a class="list-group-item list-group-item-action" href="{% url 'attendance:student_list' %}">📋 Student Attendance History</a>
+                <a class="list-group-item list-group-item-action" href="{% url 'attendance:teacher_self' %}">🙋 My Self-Attendance</a>
+            {% elif user.role == 'STUDENT' %}
+                <a class="list-group-item list-group-item-action" href="{% url 'attendance:my_attendance' %}">📋 My Attendance</a>
+            {% elif user.role in 'ADMIN SUPER_ADMIN PRINCIPAL' or user.is_superuser %}
+                <a class="list-group-item list-group-item-action" href="{% url 'attendance:student_list' %}">📋 Student Attendance</a>
+                <a class="list-group-item list-group-item-action" href="{% url 'attendance:teacher_list' %}">👨‍🏫 Teacher Attendance</a>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="col-md-9">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h4 class="mb-0">{% block page_title %}Attendance{% endblock %}</h4>
+            <div>{% block page_actions %}{% endblock %}</div>
+        </div>
+        {% block attendance_content %}{% endblock %}
+    </div>
+</div>
+{% endblock %}

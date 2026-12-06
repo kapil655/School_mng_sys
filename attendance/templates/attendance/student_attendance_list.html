@@ -1,0 +1,74 @@
+{% extends 'attendance/base.html' %}
+{% block page_title %}Student Attendance History{% endblock %}
+
+{% block attendance_content %}
+<form method="get" class="card shadow-sm p-3 mb-3">
+    <div class="row g-2">
+        <div class="col-md-3">
+            <label class="form-label">Date</label>
+            <input type="date" name="date" value="{{ selected.date }}" class="form-control">
+        </div>
+        <div class="col-md-4">
+            <label class="form-label">Section</label>
+            <select name="section" class="form-select">
+                <option value="">All</option>
+                {% for s in sections %}
+                    <option value="{{ s.id }}" {% if selected.section == s.id|stringformat:'s' %}selected{% endif %}>
+                        {{ s.class_obj.name }} — {{ s.name }}
+                    </option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-3">
+            <label class="form-label">Status</label>
+            <select name="status" class="form-select">
+                <option value="">All</option>
+                {% for val, label in statuses %}
+                    <option value="{{ val }}" {% if selected.status == val %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-2 d-flex align-items-end">
+            <button class="btn btn-primary w-100">Filter</button>
+        </div>
+    </div>
+</form>
+
+<table class="table table-striped bg-white shadow-sm">
+    <thead><tr><th>#</th><th>Date</th><th>Student</th><th>Section</th><th>Status</th><th>Marked By</th><th>Remarks</th></tr></thead>
+    <tbody>
+        {% for r in records %}
+        <tr>
+            <td>{{ forloop.counter }}</td>
+            <td>{{ r.date }}</td>
+            <td>{{ r.student.get_full_name }}</td>
+            <td>{{ r.section }}</td>
+            <td>
+                {% if r.status == 'P' %}<span class="badge bg-success">Present</span>
+                {% elif r.status == 'A' %}<span class="badge bg-danger">Absent</span>
+                {% elif r.status == 'L' %}<span class="badge bg-warning text-dark">Late</span>
+                {% else %}<span class="badge bg-secondary">Leave</span>{% endif %}
+            </td>
+            <td>{{ r.marked_by.user.get_full_name|default:"—" }}</td>
+            <td>{{ r.remarks|default:"—" }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7" class="text-center text-muted">No records found.</td></tr>
+        {% endfor %}
+    </tbody>
+</table>
+
+{% if is_paginated %}
+<nav>
+    <ul class="pagination">
+        {% if page_obj.has_previous %}
+            <li class="page-item"><a class="page-link" href="?page={{ page_obj.previous_page_number }}&date={{ selected.date }}&section={{ selected.section }}&status={{ selected.status }}">«</a></li>
+        {% endif %}
+        <li class="page-item disabled"><span class="page-link">Page {{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span></li>
+        {% if page_obj.has_next %}
+            <li class="page-item"><a class="page-link" href="?page={{ page_obj.next_page_number }}&date={{ selected.date }}&section={{ selected.section }}&status={{ selected.status }}">»</a></li>
+        {% endif %}
+    </ul>
+</nav>
+{% endif %}
+{% endblock %}

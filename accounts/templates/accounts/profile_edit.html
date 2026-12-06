@@ -1,0 +1,28 @@
+{% extends 'accounts/base.html' %}
+{% block title %}Edit Profile{% endblock %}
+
+{% block content %}
+<h4>Edit Profile</h4>
+<form method="post" enctype="multipart/form-data" class="card shadow-sm p-4">
+    {% csrf_token %}
+    <h6 class="text-muted">Account</h6>
+    {% for field in user_form %}
+        <div class="mb-3">
+            <label class="form-label">{{ field.label }}</label>
+            {{ field }}
+            {% if field.errors %}<div class="text-danger small">{{ field.errors|striptags }}</div>{% endif %}
+        </div>
+    {% endfor %}
+    <hr>
+    <h6 class="text-muted">Personal</h6>
+    {% for field in profile_form %}
+        <div class="mb-3">
+            <label class="form-label">{{ field.label }}</label>
+            {{ field }}
+            {% if field.errors %}<div class="text-danger small">{{ field.errors|striptags }}</div>{% endif %}
+        </div>
+    {% endfor %}
+    <button class="btn btn-primary">Save</button>
+    <a class="btn btn-secondary" href="{% url 'accounts:profile' %}">Cancel</a>
+</form>
+{% endblock %}

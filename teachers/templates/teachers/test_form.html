@@ -1,0 +1,17 @@
+{% extends 'teachers/base.html' %}
+{% block page_title %}{% if object %}Edit{% else %}New{% endif %} Test{% endblock %}
+
+{% block teachers_content %}
+<form method="post" class="card shadow-sm p-4">
+    {% csrf_token %}
+    {% for field in form %}
+        <div class="mb-3">
+            <label class="form-label">{{ field.label }}</label>
+            {{ field }}
+            {% if field.errors %}<div class="text-danger small">{{ field.errors|striptags }}</div>{% endif %}
+        </div>
+    {% endfor %}
+    <button class="btn btn-primary">Save</button>
+    <a class="btn btn-secondary" href="{% url 'teachers:test_list' %}">Cancel</a>
+</form>
+{% endblock %}
