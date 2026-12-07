@@ -1,0 +1,42 @@
+{% extends 'accounts/base.html' %}
+{% block title %}My Timetable{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h3 class="mb-0">📅 My Timetable</h3>
+        <small class="text-muted">Your weekly teaching schedule</small>
+    </div>
+    <a href="{% url 'accounts:dashboard' %}" class="btn btn-outline-secondary btn-sm">← Back to Dashboard</a>
+</div>
+
+<div class="row">
+    {% regroup entries by get_day_display as day_list %}
+    {% for day in day_list %}
+    <div class="col-md-6 mb-4">
+        <div class="card shadow-sm h-100">
+            <div class="card-header bg-primary text-white">
+                <strong>{{ day.grouper }}</strong>
+            </div>
+            <ul class="list-group list-group-flush">
+                {% for entry in day.list %}
+                <li class="list-group-item d-flex justify-content-between align-items-center">
+                    <div>
+                        <span class="badge bg-secondary me-2">{{ entry.period.name }}</span>
+                        <strong>{{ entry.subject.name }}</strong>
+                    </div>
+                    <small class="text-muted">{{ entry.section }}</small>
+                </li>
+                {% endfor %}
+            </ul>
+        </div>
+    </div>
+    {% empty %}
+    <div class="col-12">
+        <div class="alert alert-info text-center">
+            No schedule assigned to you yet. Contact the Admin.
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% endblock %}

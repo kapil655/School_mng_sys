@@ -18,6 +18,7 @@ urlpatterns = [
     path('timetable/', include('timetable.urls')),
     path('notices/', include('notices.urls')),
     path('fees/',include('fees.urls')),
+    
 
 ]
 if settings.DEBUG:
