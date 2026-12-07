@@ -1,0 +1,37 @@
+{% extends 'students/base.html' %}
+{% block page_title %}My Subjects{% endblock %}
+
+{% block students_content %}
+
+<div class="row g-3">
+    {% for cs in class_subjects %}
+    <div class="col-md-4">
+        <div class="card shadow-sm h-100">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <h5 class="mb-1">{{ cs.subject.name }}</h5>
+                        <small class="text-muted">{{ cs.subject.code }}</small>
+                    </div>
+                    {% if cs.is_optional %}
+                        <span class="badge bg-warning text-dark">Optional</span>
+                    {% endif %}
+                </div>
+                <hr>
+                <p class="mb-1 small"><strong>Class:</strong> {{ cs.class_obj.name }}</p>
+                <p class="mb-1 small"><strong>Year:</strong> {{ cs.academic_year.name }}</p>
+                <p class="mb-1 small"><strong>Full Marks:</strong> {{ cs.full_marks }}</p>
+                <p class="mb-0 small"><strong>Pass Marks:</strong> {{ cs.pass_marks }}</p>
+            </div>
+        </div>
+    </div>
+    {% empty %}
+    <div class="col-12">
+        <div class="alert alert-info">
+            No subjects assigned to your class yet. Contact your teacher or admin.
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+{% endblock %}

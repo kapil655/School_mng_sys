@@ -1,0 +1,16 @@
+{% extends 'exams/base.html' %}
+{% block page_title %}Result Detail{% endblock %}
+
+{% block exams_content %}
+<div class="card shadow-sm p-4">
+    <h5>{{ result.student.get_full_name }}</h5>
+    <small class="text-muted">{{ result.submission.exam_name }} · {{ result.submission.class_subject }}</small>
+    <hr>
+    <p><strong>Obtained:</strong> {{ result.obtained_marks }} / {{ result.total_marks }}</p>
+    <p><strong>Percentage:</strong> {{ result.percentage }}%</p>
+    <p><strong>Grade:</strong> <span class="badge bg-primary">{{ result.grade }}</span></p>
+    <p><strong>Pass:</strong> {{ result.is_pass|yesno:"Yes,No" }}</p>
+    <p><strong>Published:</strong> {{ result.is_published|yesno:"Yes,No" }}</p>
+</div>
+<a class="btn btn-secondary mt-3" href="{% url 'exams:result_list' %}">Back</a>
+{% endblock %}

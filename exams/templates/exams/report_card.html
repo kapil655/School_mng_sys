@@ -1,0 +1,72 @@
+{% extends 'exams/base.html' %}
+{% block page_title %}Report Card{% endblock %}
+
+{% block page_actions %}
+<button class="btn btn-sm btn-outline-primary" onclick="window.print()">🖨 Print / Save as PDF</button>
+{% endblock %}
+
+{% block exams_content %}
+<div class="card shadow-sm p-4" id="report-card">
+    <div class="text-center mb-3">
+        <h4 class="mb-0">🎓 School Name</h4>
+        <small class="text-muted">Report Card — {{ academic_year.name|default:"—" }}</small>
+    </div>
+
+    <hr>
+
+    <div class="row mb-3">
+        <div class="col-md-6">
+            <p class="mb-1"><strong>Name:</strong> {{ student.user.get_full_name }}</p>
+            <p class="mb-1"><strong>Roll No:</strong> {{ student.roll_number }}</p>
+            <p class="mb-0"><strong>Class:</strong> {{ student.section|default:"—" }}</p>
+        </div>
+        <div class="col-md-6 text-md-end">
+            <p class="mb-1"><strong>Academic Year:</strong> {{ academic_year.name|default:"—" }}</p>
+            <p class="mb-1"><strong>Date:</strong> {% now "d M Y" %}</p>
+        </div>
+    </div>
+
+    <table class="table table-bordered">
+        <thead class="table-light">
+            <tr><th>Subject</th><th>Obtained</th><th>Total</th><th>%</th><th>Grade</th><th>Result</th></tr>
+        </thead>
+        <tbody>
+            {% for r in results %}
+            <tr>
+                <td>{{ r.submission.class_subject.subject.name }}</td>
+                <td>{{ r.obtained_marks }}</td>
+                <td>{{ r.total_marks }}</td>
+                <td>{{ r.percentage }}%</td>
+                <td>{{ r.grade }}</td>
+                <td>{% if r.is_pass %}Pass{% else %}Fail{% endif %}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="6" class="text-center text-muted">No published results.</td></tr>
+            {% endfor %}
+        </tbody>
+        <tfoot>
+            <tr class="table-secondary">
+                <th>Overall</th>
+                <th>{{ total_obtained|floatformat:2 }}</th>
+                <th>{{ total_max|floatformat:2 }}</th>
+                <th>{{ overall_pct }}%</th>
+                <th colspan="2"></th>
+            </tr>
+        </tfoot>
+    </table>
+
+    <div class="row mt-4">
+        <div class="col-md-6">
+            <p><strong>Overall Percentage:</strong> {{ overall_pct }}%</p>
+            <p><strong>Status:</strong>
+                {% if overall_pct >= 40 %}<span class="text-success">PASS</span>
+                {% else %}<span class="text-danger">FAIL</span>{% endif %}
+            </p>
+        </div>
+        <div class="col-md-6 text-md-end">
+            <p class="mt-5">______________________</p>
+            <p>Principal's Signature</p>
+        </div>
+    </div>
+</div>
+{% endblock %}

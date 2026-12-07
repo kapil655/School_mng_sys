@@ -20,4 +20,6 @@ urlpatterns = [
 
     # Student: own attendance
     path('me/',                    views.MyAttendanceView.as_view(),           name='my_attendance'),
+
+    
 ]

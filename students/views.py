@@ -172,3 +172,17 @@ class MyExamMarksView(LoginRequiredMixin, StudentRequiredMixin, ListView):
             'submission__class_subject__subject',
             'submission__exam_name',
         ).order_by('-submission__submitted_at')
+
+class MyExamMarksView(LoginRequiredMixin, StudentRequiredMixin, ListView):
+    template_name = 'students/exam_marks.html'
+    context_object_name = 'marks'
+    model = ExamMark            # ← fallback in case get_queryset errors
+
+    def get_queryset(self):
+        return ExamMark.objects.filter(
+            student=self.request.user,
+            submission__status__in=['SUBMITTED', 'APPROVED'],
+        ).select_related(
+            'submission__class_subject__subject',
+            'submission__academic_year',
+        ).order_by('-submission__submitted_at')

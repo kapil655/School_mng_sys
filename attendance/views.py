@@ -12,12 +12,15 @@ from .models import StudentAttendance, TeacherAttendance
 from .forms import TakeAttendanceForm, TeacherSelfAttendanceForm
 
 
-# ---------- Mixins ----------
+# ============================================================
+# Mixins
+# ============================================================
 class TeacherRequiredMixin(UserPassesTestMixin):
     def test_func(self):
         return self.request.user.is_authenticated and \
                getattr(self.request.user, 'role', '') == 'TEACHER' and \
                hasattr(self.request.user, 'teacher')
+
     def handle_no_permission(self):
         messages.error(self.request, "Teacher access only.")
         return redirect('accounts:dashboard')
@@ -28,8 +31,20 @@ class StudentRequiredMixin(UserPassesTestMixin):
         return self.request.user.is_authenticated and \
                getattr(self.request.user, 'role', '') == 'STUDENT' and \
                hasattr(self.request.user, 'student_profile')
+
     def handle_no_permission(self):
         messages.error(self.request, "Student access only.")
+        return redirect('accounts:dashboard')
+
+
+class AdminRequiredMixin(UserPassesTestMixin):
+    def test_func(self):
+        return getattr(self.request.user, 'role', '') in (
+            'ADMIN', 'SUPER_ADMIN', 'PRINCIPAL'
+        ) or self.request.user.is_superuser
+
+    def handle_no_permission(self):
+        messages.error(self.request, "Admin access only.")
         return redirect('accounts:dashboard')
 
 
@@ -37,7 +52,9 @@ def _current_year():
     return AcademicYear.objects.filter(is_current=True).first()
 
 
-# ---------- DASHBOARD (role-aware) ----------
+# ============================================================
+# DASHBOARD (role-aware)
+# ============================================================
 class DashboardView(LoginRequiredMixin, TemplateView):
     template_name = 'attendance/dashboard.html'
 
@@ -45,35 +62,76 @@ class DashboardView(LoginRequiredMixin, TemplateView):
         ctx = super().get_context_data(**kwargs)
         user = self.request.user
         today = timezone.localdate()
-        year = _current_year()
+        
         ctx['today'] = today
         ctx['role'] = getattr(user, 'role', '')
 
-        if user.role == 'TEACHER' and hasattr(user, 'teacher'):
-            teacher = user.teacher
-            ctx['self_marked_today'] = TeacherAttendance.objects.filter(
-                teacher=teacher, date=today).exists()
-            ctx['my_class_sections'] = Section.objects.filter(
-                class_obj__in=teacher.assigned_classes.values('class_obj')
-            ).distinct()
-            ctx['recent_marked'] = StudentAttendance.objects.filter(
-                marked_by=teacher).order_by('-date')[:10]
-
+        # ==========================================
+        # 1. STUDENT VIEW
+        # ==========================================
         if user.role == 'STUDENT' and hasattr(user, 'student_profile'):
-            student = user.student_profile
-            total = StudentAttendance.objects.filter(student=user).count()
-            present = StudentAttendance.objects.filter(student=user, status='P').count()
+            records = StudentAttendance.objects.filter(student=user)
+            total = records.count()
+            present = records.filter(status='P').count()
             pct = (present / total * 100) if total else 0
-            ctx['attendance_pct'] = round(pct, 1)
-            ctx['total_days'] = total
-            ctx['present_days'] = present
-            ctx['recent'] = StudentAttendance.objects.filter(student=user).order_by('-date')[:5]
+            
+            ctx['my_total'] = total
+            ctx['my_present'] = present
+            ctx['my_pct'] = round(pct, 1)
+            ctx['recent'] = records.order_by('-date')[:5]
 
-        if user.role in ('SUPER_ADMIN', 'ADMIN', 'PRINCIPAL'):
+        # ==========================================
+        # 2. TEACHER VIEW
+        # ==========================================
+        elif user.role == 'TEACHER' and hasattr(user, 'teacher'):
+            teacher = user.teacher
+            records = TeacherAttendance.objects.filter(teacher=teacher)
+            total = records.count()
+            present = records.filter(status='P').count()
+            pct = (present / total * 100) if total else 0
+            
+            ctx['my_total'] = total
+            ctx['my_present'] = present
+            ctx['my_pct'] = round(pct, 1)
+            ctx['self_marked_today'] = records.filter(date=today).exists()
+            ctx['recent'] = records.order_by('-date')[:5]
+
+        # ==========================================
+        # 3. ADMIN VIEW
+        # ==========================================
+        elif user.role in ('SUPER_ADMIN', 'ADMIN', 'PRINCIPAL') or user.is_superuser:
             ctx['today_student_marked'] = StudentAttendance.objects.filter(date=today).count()
             ctx['today_teacher_marked'] = TeacherAttendance.objects.filter(date=today).count()
-            ctx['total_students'] = User.objects.filter(role='STUDENT', is_active=True).count()
-            ctx['total_teachers'] = Teacher.objects.count()
+            
+            students_qs = User.objects.filter(role='STUDENT', is_active=True)
+            student_list = []
+            for s in students_qs:
+                s_records = StudentAttendance.objects.filter(student=s)
+                s_total = s_records.count()
+                s_present = s_records.filter(status='P').count()
+                s_pct = (s_present / s_total * 100) if s_total else 0
+                student_list.append({
+                    'user': s,
+                    'total': s_total,
+                    'present': s_present,
+                    'pct': round(s_pct, 1)
+                })
+            ctx['admin_student_list'] = student_list
+
+            teachers_qs = Teacher.objects.select_related('user').all()
+            teacher_list = []
+            for t in teachers_qs:
+                t_records = TeacherAttendance.objects.filter(teacher=t)
+                t_total = t_records.count()
+                t_present = t_records.filter(status='P').count()
+                t_pct = (t_present / t_total * 100) if t_total else 0
+                teacher_list.append({
+                    'teacher': t,
+                    'total': t_total,
+                    'present': t_present,
+                    'pct': round(t_pct, 1)
+                })
+            ctx['admin_teacher_list'] = teacher_list
 
         return ctx
 
@@ -173,47 +231,116 @@ class TakeStudentAttendanceView(LoginRequiredMixin, TeacherRequiredMixin, View):
 
 
 # ============================================================
-# TEACHER/ADMIN — student attendance history
+# STUDENT ATTENDANCE — inline list + radio marking
 # ============================================================
-class StudentAttendanceListView(LoginRequiredMixin, ListView):
+class StudentAttendanceListView(LoginRequiredMixin, View):
     template_name = 'attendance/student_attendance_list.html'
-    context_object_name = 'records'
-    paginate_by = 50
 
     def dispatch(self, request, *args, **kwargs):
-        if getattr(request.user, 'role', '') not in ('TEACHER', 'ADMIN', 'SUPER_ADMIN', 'PRINCIPAL'):
+        if getattr(request.user, 'role', '') not in (
+            'TEACHER', 'ADMIN', 'SUPER_ADMIN', 'PRINCIPAL'
+        ) and not request.user.is_superuser:
             messages.error(request, "Access denied.")
             return redirect('accounts:dashboard')
         return super().dispatch(request, *args, **kwargs)
 
-    def get_queryset(self):
-        qs = StudentAttendance.objects.select_related(
-            'student', 'section__class_obj', 'marked_by__user', 'academic_year'
-        ).order_by('-date', 'student__first_name')
+    def get(self, request):
+        date_str = request.GET.get('date') or str(timezone.localdate())
+        section_id = request.GET.get('section') or ''
 
-        date = self.request.GET.get('date')
-        section = self.request.GET.get('section')
-        status = self.request.GET.get('status')
+        try:
+            date = timezone.datetime.strptime(date_str, '%Y-%m-%d').date()
+        except ValueError:
+            date = timezone.localdate()
 
-        if date:
-            qs = qs.filter(date=date)
-        if section:
-            qs = qs.filter(section_id=section)
-        if status:
-            qs = qs.filter(status=status)
+        year = _current_year()
+        sections = Section.objects.select_related('class_obj').order_by(
+            'class_obj__order', 'name'
+        )
 
-        return qs
+        students_qs = User.objects.filter(
+            role='STUDENT', is_active=True
+        ).select_related('student_profile__section__class_obj').order_by(
+            'first_name', 'last_name'
+        )
+        if section_id:
+            students_qs = students_qs.filter(student_profile__section_id=section_id)
 
-    def get_context_data(self, **kwargs):
-        ctx = super().get_context_data(**kwargs)
-        ctx['sections'] = Section.objects.select_related('class_obj')
-        ctx['statuses'] = StudentAttendance.Status.choices
-        ctx['selected'] = {
-            'date':   self.request.GET.get('date', ''),
-            'section': self.request.GET.get('section', ''),
-            'status': self.request.GET.get('status', ''),
+        existing = {
+            a.student_id: a
+            for a in StudentAttendance.objects.filter(date=date, student__in=students_qs)
         }
-        return ctx
+
+        rows = [
+            {
+                'student': s,
+                'section': getattr(s.student_profile, 'section', None),
+                'status': existing[s.id].status if s.id in existing else 'P',
+                'remarks': existing[s.id].remarks if s.id in existing else '',
+                'attendance_id': existing[s.id].id if s.id in existing else None,
+            }
+            for s in students_qs
+        ]
+
+        return render(request, self.template_name, {
+            'rows': rows,
+            'selected_date': date_str,
+            'selected_section': section_id,
+            'sections': sections,
+            'statuses': StudentAttendance.Status.choices,
+            'year': year,
+        })
+
+    def post(self, request):
+        date_str = request.POST.get('date')
+        section_id = request.POST.get('section', '')
+        if not date_str:
+            messages.error(request, "Date is required.")
+            return redirect('attendance:student_list')
+
+        try:
+            date = timezone.datetime.strptime(date_str, '%Y-%m-%d').date()
+        except ValueError:
+            messages.error(request, "Invalid date.")
+            return redirect('attendance:student_list')
+
+        year = _current_year()
+        if not year:
+            messages.error(request, "No current academic year. Contact admin.")
+            return redirect('attendance:student_list')
+
+        count = 0
+        for key, value in request.POST.items():
+            if not key.startswith('status_'):
+                continue
+            student_id = key.split('_', 1)[1]
+            student = User.objects.filter(
+                pk=student_id, role='STUDENT'
+            ).select_related('student_profile').first()
+            if not student or not getattr(student, 'student_profile', None):
+                continue
+            section = student.student_profile.section
+            if not section:
+                continue
+
+            remarks = request.POST.get(f'remarks_{student_id}', '').strip()
+            StudentAttendance.objects.update_or_create(
+                student=student, date=date,
+                defaults={
+                    'section': section,
+                    'academic_year': year,
+                    'status': value,
+                    'remarks': remarks,
+                    'marked_by': getattr(request.user, 'teacher', None),
+                },
+            )
+            count += 1
+
+        messages.success(request, f"Attendance saved for {count} student(s) on {date}.")
+        url = f"/attendance/students/?date={date_str}"
+        if section_id:
+            url += f"&section={section_id}"
+        return redirect(url)
 
 
 # ============================================================
@@ -255,37 +382,78 @@ class TeacherSelfAttendanceView(LoginRequiredMixin, TeacherRequiredMixin, View):
             'teacher': teacher,
             'today': timezone.localdate(),
             'form': form,
-            'today_record': TeacherAttendance.objects.filter(teacher=teacher, date=timezone.localdate()).first(),
+            'today_record': TeacherAttendance.objects.filter(
+                teacher=teacher, date=timezone.localdate()).first(),
             'recent': TeacherAttendance.objects.filter(teacher=teacher).order_by('-date')[:15],
         })
 
 
 # ============================================================
-# ADMIN — all teacher attendance
+# ADMIN — teacher attendance (inline list + radio marking)
 # ============================================================
-class TeacherAttendanceListView(LoginRequiredMixin, UserPassesTestMixin, ListView):
+class TeacherAttendanceListView(LoginRequiredMixin, AdminRequiredMixin, View):
     template_name = 'attendance/teacher_attendance_list.html'
-    context_object_name = 'records'
-    paginate_by = 50
 
-    def test_func(self):
-        return getattr(self.request.user, 'role', '') in ('ADMIN', 'SUPER_ADMIN', 'PRINCIPAL')
+    def get(self, request):
+        date_str = request.GET.get('date') or str(timezone.localdate())
+        try:
+            date = timezone.datetime.strptime(date_str, '%Y-%m-%d').date()
+        except ValueError:
+            date = timezone.localdate()
 
-    def get_queryset(self):
-        qs = TeacherAttendance.objects.select_related('teacher__user').order_by('-date', 'teacher__user__first_name')
-        date = self.request.GET.get('date')
-        if date:
-            qs = qs.filter(date=date)
-        return qs
+        teachers = Teacher.objects.select_related('user').order_by('user__first_name')
+        existing = {
+            a.teacher_id: a for a in TeacherAttendance.objects.filter(date=date)
+        }
 
-    def get_context_data(self, **kwargs):
-        ctx = super().get_context_data(**kwargs)
-        ctx['selected_date'] = self.request.GET.get('date', '')
-        return ctx
+        rows = [
+            {
+                'teacher': t,
+                'status': existing[t.id].status if t.id in existing else 'P',
+                'remarks': existing[t.id].remarks if t.id in existing else '',
+                'attendance_id': existing[t.id].id if t.id in existing else None,
+            }
+            for t in teachers
+        ]
+
+        return render(request, self.template_name, {
+            'rows': rows,
+            'selected_date': date_str,
+            'statuses': TeacherAttendance.Status.choices,
+        })
+
+    def post(self, request):
+        date_str = request.POST.get('date')
+        if not date_str:
+            messages.error(request, "Date is required.")
+            return redirect('attendance:teacher_list')
+
+        try:
+            date = timezone.datetime.strptime(date_str, '%Y-%m-%d').date()
+        except ValueError:
+            messages.error(request, "Invalid date.")
+            return redirect('attendance:teacher_list')
+
+        count = 0
+        for key, value in request.POST.items():
+            if not key.startswith('status_'):
+                continue
+            teacher_id = key.split('_', 1)[1]
+            if not Teacher.objects.filter(pk=teacher_id).exists():
+                continue
+            remarks = request.POST.get(f'remarks_{teacher_id}', '').strip()
+            TeacherAttendance.objects.update_or_create(
+                teacher_id=teacher_id, date=date,
+                defaults={'status': value, 'remarks': remarks},
+            )
+            count += 1
+
+        messages.success(request, f"Attendance saved for {count} teacher(s) on {date}.")
+        return redirect(f"/attendance/teachers/?date={date_str}")
 
 
 # ============================================================
-# STUDENT — own attendance only
+# STUDENT — own attendance
 # ============================================================
 class MyAttendanceView(LoginRequiredMixin, StudentRequiredMixin, View):
     template_name = 'attendance/my_attendance.html'
@@ -303,7 +471,7 @@ class MyAttendanceView(LoginRequiredMixin, StudentRequiredMixin, View):
         pct = (present / total * 100) if total else 0
 
         return render(request, self.template_name, {
-            'records': records[:100],     # cap display to 100 recent
+            'records': records[:100],
             'total': total,
             'present': present,
             'absent': absent,

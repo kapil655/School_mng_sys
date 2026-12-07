@@ -1,0 +1,217 @@
+{% extends 'accounts/base.html' %}
+{% block title %}Student Dashboard{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <h3 class="mb-0">Welcome, {{ student.user.get_full_name }}</h3>
+        <small class="text-muted">
+            Roll #{{ student.roll_number }}
+            {% if student.section %} · {{ student.section }}{% endif %}
+            · Today: {{ today }}
+        </small>
+    </div>
+    <div>
+        {% if att_today %}
+            {% if att_today.status == 'P' %}
+                <span class="badge bg-success fs-6 py-2 px-3">✅ Present Today</span>
+            {% elif att_today.status == 'A' %}
+                <span class="badge bg-danger fs-6 py-2 px-3">❌ Absent Today</span>
+            {% else %}
+                <span class="badge bg-warning text-dark fs-6 py-2 px-3">{{ att_today.get_status_display }} Today</span>
+            {% endif %}
+        {% else %}
+            <span class="badge bg-secondary fs-6 py-2 px-3">Not marked today</span>
+        {% endif %}
+    </div>
+</div>
+
+<!-- ==================== TOP STATS ==================== -->
+<div class="row g-3">
+    <div class="col-md-3">
+        <a class="card text-center shadow-sm text-decoration-none h-100" href="{% url 'attendance:my_attendance' %}">
+            <div class="card-body">
+                <h2 class="text-{% if att_pct >= 75 %}success{% elif att_pct >= 50 %}warning{% else %}danger{% endif %}">{{ att_pct }}%</h2>
+                <small class="text-muted">My Attendance</small>
+            </div>
+        </a>
+    </div>
+    <div class="col-md-3">
+        <a class="card text-center shadow-sm text-decoration-none h-100" href="{% url 'students:grades' %}">
+            <div class="card-body">
+                <h2 class="text-primary">{{ grade_count }}</h2>
+                <small class="text-muted">My Grades</small>
+            </div>
+        </a>
+    </div>
+    <div class="col-md-3">
+        <a class="card text-center shadow-sm text-decoration-none h-100" href="{% url 'students:feedback' %}">
+            <div class="card-body">
+                <h2 class="text-info">{{ feedback_count }}</h2>
+                <small class="text-muted">Feedbacks</small>
+            </div>
+        </a>
+    </div>
+    <div class="col-md-3">
+        <a class="card text-center shadow-sm text-decoration-none h-100" href="{% url 'students:homework_list' %}">
+            <div class="card-body">
+                <h2 class="text-warning">{{ active_homework }}</h2>
+                <small class="text-muted">Active Homework</small>
+            </div>
+        </a>
+    </div>
+</div>
+
+<!-- ==================== RESULTS SNAPSHOT ==================== -->
+{% if result_count %}
+<div class="row g-3 mt-3">
+    <div class="col-md-6">
+        <div class="card shadow-sm h-100 border-success">
+            <div class="card-body">
+                <h6 class="text-muted">Published Results</h6>
+                <h3 class="mb-0">{{ result_count }} <small class="text-muted fs-6">subjects</small></h3>
+                <p class="mb-2 mt-2">Average: <strong>{{ avg_pct }}%</strong></p>
+                <a class="btn btn-sm btn-outline-success" href="{% url 'exams:student_results' %}">View All Results</a>
+                <a class="btn btn-sm btn-outline-primary" href="{% url 'exams:student_report_card' %}">🎓 Report Card</a>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card shadow-sm h-100">
+            <div class="card-body">
+                <h6 class="text-muted">Recent Results</h6>
+                <ul class="list-unstyled mb-0">
+                    {% for r in published_results %}
+                    <li class="d-flex justify-content-between border-bottom py-2">
+                        <span>{{ r.submission.class_subject.subject.name }}</span>
+                        <span>
+                            <span class="badge bg-primary">{{ r.grade }}</span>
+                            {{ r.percentage }}%
+                        </span>
+                    </li>
+                    {% endfor %}
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- ==================== HOMEWORK SNAPSHOT ==================== -->
+{% if recent_homework %}
+<hr class="mt-4">
+<h5>Recent Homework</h5>
+<div class="row g-3">
+    {% for h in recent_homework %}
+    <div class="col-md-4">
+        <div class="card shadow-sm h-100">
+            <div class="card-body">
+                <h6 class="mb-1">{{ h.title }}</h6>
+                <small class="text-muted">{{ h.class_subject.subject.name }} · Due: {{ h.due_date }}</small>
+                <div class="mt-2">
+                    <a class="btn btn-sm btn-outline-primary" href="{% url 'students:homework_detail' h.pk %}">View Details</a>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
+
+<!-- ==================== ALL MODULES ==================== -->
+<hr class="mt-4">
+<h5>Everything I Can Access</h5>
+
+<div class="row g-3">
+
+    <!-- ACADEMIC -->
+    <div class="col-md-4">
+        <div class="card shadow-sm h-100">
+            <div class="card-header bg-primary text-white">📚 Academic</div>
+            <div class="card-body d-grid gap-2">
+                <a class="btn btn-outline-primary btn-sm" href="{% url 'students:my_class' %}">🏫 My Class</a>
+                <a class="btn btn-outline-primary btn-sm" href="{% url 'students:my_subjects' %}">📖 My Subjects</a>
+                <a class="btn btn-outline-primary btn-sm" href="{% url 'students:profile' %}">👤 My Profile</a>
+                <a class="btn btn-outline-primary btn-sm" href="{% url 'timetable:student_schedule' %}">📅 My Timetable</a>
+            </div>
+        </div>
+    </div>
+
+    <!-- ATTENDANCE -->
+    <div class="col-md-4">
+        <div class="card shadow-sm h-100">
+            <div class="card-header bg-success text-white">📋 Attendance</div>
+            <div class="card-body d-grid gap-2">
+                <a class="btn btn-outline-success btn-sm" href="{% url 'attendance:my_attendance' %}">
+                    📋 My Attendance ({{ att_pct }}%)
+                </a>
+                <a class="btn btn-outline-success btn-sm" href="{% url 'attendance:dashboard' %}">
+                    📊 Attendance Dashboard
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- MARKS & EXAMS -->
+    <div class="col-md-4">
+        <div class="card shadow-sm h-100">
+            <div class="card-header bg-warning text-dark">🏆 Exams & Marks</div>
+            <div class="card-body d-grid gap-2">
+                <a class="btn btn-outline-warning btn-sm" href="{% url 'students:grades' %}">📊 My Grades</a>
+                <a class="btn btn-outline-warning btn-sm" href="{% url 'students:test_marks' %}">✏️ Test Marks</a>
+                <a class="btn btn-outline-warning btn-sm" href="{% url 'students:exam_marks' %}">🎯 Exam Marks</a>
+                <a class="btn btn-outline-warning btn-sm" href="{% url 'exams:student_results' %}">🏅 Final Results</a>
+                <a class="btn btn-outline-warning btn-sm" href="{% url 'exams:student_report_card' %}">🎓 Report Card</a>
+            </div>
+        </div>
+    </div>
+
+    <!-- LEARNING -->
+    <div class="col-md-4">
+        <div class="card shadow-sm h-100">
+            <div class="card-header bg-secondary text-white">📚 Learning</div>
+            <div class="card-body d-grid gap-2">
+                <a class="btn btn-outline-secondary btn-sm" href="{% url 'students:homework_list' %}">📝 My Homework</a>
+                <a class="btn btn-outline-secondary btn-sm" href="{% url 'students:test_list' %}">🧪 My Tests</a>
+            </div>
+        </div>
+    </div>
+
+    <!-- FEEDBACK -->
+    <div class="col-md-4">
+        <div class="card shadow-sm h-100">
+            <div class="card-header bg-info text-white">💬 Feedback</div>
+            <div class="card-body d-grid gap-2">
+                <a class="btn btn-outline-info btn-sm" href="{% url 'students:feedback' %}">
+                    💬 Teacher Feedback ({{ feedback_count }})
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- NOTICES & EVENTS -->
+    <div class="col-md-4">
+        <div class="card shadow-sm h-100">
+            <div class="card-header bg-dark text-white">📢 Notices</div>
+            <div class="card-body d-grid gap-2">
+                <a class="btn btn-outline-dark btn-sm" href="{% url 'notices:notice_list' %}">
+                    📢 View Notice Board
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- FEES -->
+    <div class="col-md-4">
+        <div class="card shadow-sm h-100">
+            <div class="card-header bg-success text-white">💰 Fees</div>
+            <div class="card-body d-grid gap-2">
+                <a class="btn btn-outline-success btn-sm" href="{% url 'fees:student_invoices' %}">
+                    💳 My Invoices & Payments
+                </a>
+            </div>
+        </div>
+    </div>
+
+</div>
+{% endblock %}

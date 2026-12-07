@@ -1,74 +1,120 @@
 {% extends 'attendance/base.html' %}
-{% block page_title %}Student Attendance History{% endblock %}
+{% block page_title %}My Attendance{% endblock %}
 
 {% block attendance_content %}
-<form method="get" class="card shadow-sm p-3 mb-3">
-    <div class="row g-2">
-        <div class="col-md-3">
-            <label class="form-label">Date</label>
-            <input type="date" name="date" value="{{ selected.date }}" class="form-control">
-        </div>
-        <div class="col-md-4">
-            <label class="form-label">Section</label>
-            <select name="section" class="form-select">
-                <option value="">All</option>
-                {% for s in sections %}
-                    <option value="{{ s.id }}" {% if selected.section == s.id|stringformat:'s' %}selected{% endif %}>
-                        {{ s.class_obj.name }} — {{ s.name }}
-                    </option>
-                {% endfor %}
-            </select>
-        </div>
-        <div class="col-md-3">
-            <label class="form-label">Status</label>
-            <select name="status" class="form-select">
-                <option value="">All</option>
-                {% for val, label in statuses %}
-                    <option value="{{ val }}" {% if selected.status == val %}selected{% endif %}>{{ label }}</option>
-                {% endfor %}
-            </select>
-        </div>
-        <div class="col-md-2 d-flex align-items-end">
-            <button class="btn btn-primary w-100">Filter</button>
+
+<!-- Stats cards -->
+<div class="row g-3 mb-4">
+    <div class="col-md-3">
+        <div class="card text-center shadow-sm h-100">
+            <div class="card-body">
+                <h2 class="text-primary mb-0">{{ pct }}%</h2>
+                <small class="text-muted">Overall Attendance</small>
+            </div>
         </div>
     </div>
-</form>
+    <div class="col-md-3">
+        <div class="card text-center shadow-sm h-100">
+            <div class="card-body">
+                <h2 class="text-success mb-0">{{ present }}</h2>
+                <small class="text-muted">Present Days</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-center shadow-sm h-100">
+            <div class="card-body">
+                <h2 class="text-danger mb-0">{{ absent }}</h2>
+                <small class="text-muted">Absent Days</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-center shadow-sm h-100">
+            <div class="card-body">
+                <h2 class="text-warning mb-0">{{ late }}</h2>
+                <small class="text-muted">Late</small>
+            </div>
+        </div>
+    </div>
+</div>
 
-<table class="table table-striped bg-white shadow-sm">
-    <thead><tr><th>#</th><th>Date</th><th>Student</th><th>Section</th><th>Status</th><th>Marked By</th><th>Remarks</th></tr></thead>
-    <tbody>
-        {% for r in records %}
-        <tr>
-            <td>{{ forloop.counter }}</td>
-            <td>{{ r.date }}</td>
-            <td>{{ r.student.get_full_name }}</td>
-            <td>{{ r.section }}</td>
-            <td>
-                {% if r.status == 'P' %}<span class="badge bg-success">Present</span>
-                {% elif r.status == 'A' %}<span class="badge bg-danger">Absent</span>
-                {% elif r.status == 'L' %}<span class="badge bg-warning text-dark">Late</span>
-                {% else %}<span class="badge bg-secondary">Leave</span>{% endif %}
-            </td>
-            <td>{{ r.marked_by.user.get_full_name|default:"—" }}</td>
-            <td>{{ r.remarks|default:"—" }}</td>
-        </tr>
-        {% empty %}
-        <tr><td colspan="7" class="text-center text-muted">No records found.</td></tr>
-        {% endfor %}
-    </tbody>
-</table>
+<!-- Progress bar -->
+<div class="card shadow-sm mb-4">
+    <div class="card-body">
+        <div class="d-flex justify-content-between mb-1">
+            <small>Attendance progress</small>
+            <small><strong>{{ pct }}%</strong> of {{ total }} days</small>
+        </div>
+        <div class="progress" style="height: 22px;">
+            <div class="progress-bar 
+                        {% if pct >= 75 %}bg-success
+                        {% elif pct >= 50 %}bg-warning
+                        {% else %}bg-danger{% endif %}"
+                 role="progressbar"
+                 style="width: {{ pct }}%;"
+                 aria-valuenow="{{ pct }}"
+                 aria-valuemin="0"
+                 aria-valuemax="100">
+                {{ pct }}%
+            </div>
+        </div>
+        {% if pct < 75 and total > 0 %}
+            <div class="alert alert-warning mt-3 mb-0 small">
+                ⚠️ Below 75% — you may not be eligible for exams. Contact your teacher.
+            </div>
+        {% endif %}
+    </div>
+</div>
 
-{% if is_paginated %}
-<nav>
-    <ul class="pagination">
-        {% if page_obj.has_previous %}
-            <li class="page-item"><a class="page-link" href="?page={{ page_obj.previous_page_number }}&date={{ selected.date }}&section={{ selected.section }}&status={{ selected.status }}">«</a></li>
-        {% endif %}
-        <li class="page-item disabled"><span class="page-link">Page {{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span></li>
-        {% if page_obj.has_next %}
-            <li class="page-item"><a class="page-link" href="?page={{ page_obj.next_page_number }}&date={{ selected.date }}&section={{ selected.section }}&status={{ selected.status }}">»</a></li>
-        {% endif %}
-    </ul>
-</nav>
-{% endif %}
+<!-- History table -->
+<div class="card shadow-sm">
+    <div class="card-header bg-white d-flex justify-content-between align-items-center">
+        <strong>Attendance History</strong>
+        <small class="text-muted">{{ records|length }} of {{ total }} records</small>
+    </div>
+    <div class="card-body p-0">
+        <table class="table table-striped mb-0 align-middle">
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>Date</th>
+                    <th>Day</th>
+                    <th>Section</th>
+                    <th>Status</th>
+                    <th>Remarks</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for r in records %}
+                <tr>
+                    <td>{{ forloop.counter }}</td>
+                    <td>{{ r.date|date:"d M Y" }}</td>
+                    <td>{{ r.date|date:"l" }}</td>
+                    <td>{{ r.section|default:"—" }}</td>
+                    <td>
+                        {% if r.status == 'P' %}
+                            <span class="badge bg-success">✅ Present</span>
+                        {% elif r.status == 'A' %}
+                            <span class="badge bg-danger">❌ Absent</span>
+                        {% elif r.status == 'L' %}
+                            <span class="badge bg-warning text-dark">⏰ Late</span>
+                        {% else %}
+                            <span class="badge bg-secondary">📝 Leave</span>
+                        {% endif %}
+                    </td>
+                    <td>{{ r.remarks|default:"—" }}</td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="6" class="text-center text-muted py-4">
+                        No attendance records yet. Check back after your teacher marks it.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
 {% endblock %}

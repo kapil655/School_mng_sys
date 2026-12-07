@@ -1,0 +1,243 @@
+{% extends 'accounts/base.html' %}
+{% block title %}Teacher Dashboard{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h3 class="mb-0 fw-bold">Welcome, {{ teacher.user.get_full_name }}</h3>
+        <span class="text-muted">Employee ID: {{ teacher.employee_id }} · Today: {{ today }}</span>
+    </div>
+    <div>
+        {% if self_attendance_today %}
+            <span class="badge bg-success fs-6 py-2 px-3">✅ Self-Attendance Marked</span>
+        {% else %}
+            <a href="{% url 'attendance:teacher_self' %}" class="btn btn-danger shadow-sm">
+                ⚠️ Mark My Attendance Now
+            </a>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Top Stats Row -->
+<div class="row g-3 mb-4">
+    <div class="col-md-3">
+        <div class="card shadow-sm border-0 border-start border-4 border-primary h-100">
+            <div class="card-body">
+                <h6 class="text-muted text-uppercase mb-2">My Classes</h6>
+                <h2 class="mb-0 fw-bold">{{ my_class_subjects|length }}</h2>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card shadow-sm border-0 border-start border-4 border-success h-100">
+            <div class="card-body">
+                <h6 class="text-muted text-uppercase mb-2">My Students</h6>
+                <h2 class="mb-0 fw-bold">{{ my_students_count }}</h2>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card shadow-sm border-0 border-start border-4 border-info h-100">
+            <div class="card-body">
+                <h6 class="text-muted text-uppercase mb-2">Attendance Marked Today</h6>
+                <h2 class="mb-0 fw-bold">{{ today_student_marked }}</h2>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card shadow-sm border-0 border-start border-4 border-warning h-100">
+            <div class="card-body">
+                <h6 class="text-muted text-uppercase mb-2">Pending Submissions</h6>
+                <h2 class="mb-0 fw-bold">{{ my_pending_submissions }}</h2>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% if my_rejected_submissions > 0 %}
+<div class="alert alert-danger d-flex align-items-center shadow-sm">
+    <span class="fs-4 me-3">⚠️</span>
+    <div>
+        <strong>Attention Required:</strong> You have <strong>{{ my_rejected_submissions }}</strong> rejected exam submission(s). 
+        <a href="{% url 'exams:teacher_submissions' %}" class="alert-link">View and fix them here</a>.
+    </div>
+</div>
+{% endif %}
+
+<!-- Action Center -->
+<h5 class="mb-3 fw-bold text-muted">⚡ Action Center</h5>
+<div class="row g-3 mb-4">
+
+    <!-- Student Attendance -->
+    <div class="col-md-4 col-lg-3">
+        <div class="card shadow-sm h-100 text-center action-card">
+            <div class="card-body">
+                <div class="display-5 text-success mb-2">📋</div>
+                <h6 class="fw-bold">Take Attendance</h6>
+                <p class="text-muted small">Mark students present or absent</p>
+                <a href="{% url 'attendance:take_student' %}" class="btn btn-outline-success btn-sm w-100 mt-2">Open</a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Homework -->
+    <div class="col-md-4 col-lg-3">
+        <div class="card shadow-sm h-100 text-center action-card">
+            <div class="card-body">
+                <div class="display-5 text-primary mb-2">📝</div>
+                <h6 class="fw-bold">Give Homework</h6>
+                <p class="text-muted small">{{ my_homework_count }} active assignments</p>
+                <a href="{% url 'teachers:homework_add' %}" class="btn btn-outline-primary btn-sm w-100 mt-2">Assign New</a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Feedback -->
+    <div class="col-md-4 col-lg-3">
+        <div class="card shadow-sm h-100 text-center action-card">
+            <div class="card-body">
+                <div class="display-5 text-info mb-2">💬</div>
+                <h6 class="fw-bold">Student Feedback</h6>
+                <p class="text-muted small">{{ my_feedback_count }} feedbacks given</p>
+                <a href="{% url 'teachers:feedback_add' %}" class="btn btn-outline-info btn-sm w-100 mt-2">Write Feedback</a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Exam Marks -->
+    <div class="col-md-4 col-lg-3">
+        <div class="card shadow-sm h-100 text-center action-card">
+            <div class="card-body">
+                <div class="display-5 text-warning mb-2">🚀</div>
+                <h6 class="fw-bold">Exam Marks</h6>
+                <p class="text-muted small">Submit marks to Admin</p>
+                <a href="{% url 'teachers:exam_mark_add' %}" class="btn btn-outline-warning btn-sm w-100 mt-2">Enter Marks</a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tests -->
+    <div class="col-md-4 col-lg-3">
+        <div class="card shadow-sm h-100 text-center action-card">
+            <div class="card-body">
+                <div class="display-5 text-secondary mb-2">🧪</div>
+                <h6 class="fw-bold">Create Test</h6>
+                <p class="text-muted small">{{ my_test_count }} tests created</p>
+                <a href="{% url 'teachers:test_add' %}" class="btn btn-outline-secondary btn-sm w-100 mt-2">New Test</a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Grades -->
+    <div class="col-md-4 col-lg-3">
+        <div class="card shadow-sm h-100 text-center action-card">
+            <div class="card-body">
+                <div class="display-5 text-danger mb-2">📊</div>
+                <h6 class="fw-bold">Give Grades</h6>
+                <p class="text-muted small">{{ my_grades_count }} grades recorded</p>
+                <a href="{% url 'teachers:grade_add' %}" class="btn btn-outline-danger btn-sm w-100 mt-2">Add Grade</a>
+            </div>
+        </div>
+    </div>
+
+    <!-- My Attendance -->
+    <div class="col-md-4 col-lg-3">
+        <div class="card shadow-sm h-100 text-center action-card">
+            <div class="card-body">
+                <div class="display-5 text-dark mb-2">🙋</div>
+                <h6 class="fw-bold">My Attendance</h6>
+                <p class="text-muted small">Mark yourself present</p>
+                <a href="{% url 'attendance:teacher_self' %}" class="btn btn-outline-dark btn-sm w-100 mt-2">Mark Self</a>
+            </div>
+        </div>
+    </div>
+
+    <!-- View Students -->
+    <div class="col-md-4 col-lg-3">
+        <div class="card shadow-sm h-100 text-center action-card">
+            <div class="card-body">
+                <div class="display-5 text-primary mb-2">🎒</div>
+                <h6 class="fw-bold">View Students</h6>
+                <p class="text-muted small">See all students in your classes</p>
+                <a href="{% url 'teachers:student_list' %}" class="btn btn-outline-primary btn-sm w-100 mt-2">View List</a>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<!-- Additional Resources (New Modules) -->
+<h5 class="mb-3 fw-bold text-muted">📌 Additional Resources</h5>
+<div class="row g-3 mb-4">
+    
+    <!-- Timetable -->
+    <div class="col-md-4">
+        <div class="card shadow-sm h-100 text-center action-card">
+            <div class="card-body">
+                <div class="display-5 text-primary mb-2">📅</div>
+                <h6 class="fw-bold">My Timetable</h6>
+                <p class="text-muted small">View your daily class schedule</p>
+                <a href="{% url 'timetable:teacher_schedule' %}" class="btn btn-outline-primary btn-sm w-100 mt-2">View Schedule</a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Notices -->
+    <div class="col-md-4">
+        <div class="card shadow-sm h-100 text-center action-card">
+            <div class="card-body">
+                <div class="display-5 text-info mb-2">📢</div>
+                <h6 class="fw-bold">Notice Board</h6>
+                <p class="text-muted small">Read school announcements</p>
+                <a href="{% url 'notices:notice_list' %}" class="btn btn-outline-info btn-sm w-100 mt-2">View Notices</a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Library -->
+    <div class="col-md-4">
+        <div class="card shadow-sm h-100 text-center action-card">
+            <div class="card-body">
+                <div class="display-5 text-secondary mb-2">📚</div>
+                <h6 class="fw-bold">Library</h6>
+                <p class="text-muted small">Browse and issue library books</p>
+                <a href="{% url 'library:book_list' %}" class="btn btn-outline-secondary btn-sm w-100 mt-2">Open Library</a>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<!-- Assigned Classes -->
+<h5 class="mb-3 fw-bold text-muted">🏫 My Assigned Classes</h5>
+{% if my_class_subjects %}
+<div class="row g-3">
+    {% for cs in my_class_subjects %}
+    <div class="col-md-4">
+        <div class="card shadow-sm border-0 bg-light">
+            <div class="card-body">
+                <h5 class="mb-1 fw-bold text-primary">{{ cs.class_obj.name }}</h5>
+                <h6 class="mb-3">{{ cs.subject.name }} ({{ cs.subject.code }})</h6>
+                <div class="d-flex justify-content-between text-muted small">
+                    <span>Full Marks: <strong>{{ cs.full_marks }}</strong></span>
+                    <span>Pass Marks: <strong>{{ cs.pass_marks }}</strong></span>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% else %}
+<div class="alert alert-info">No classes assigned yet. Contact the Admin.</div>
+{% endif %}
+
+<style>
+    .action-card {
+        transition: transform 0.2s, box-shadow 0.2s;
+    }
+    .action-card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 .5rem 1rem rgba(0,0,0,.15)!important;
+    }
+</style>
+{% endblock %}

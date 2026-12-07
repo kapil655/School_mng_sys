@@ -1,0 +1,84 @@
+{% extends 'exams/base.html' %}
+{% block page_title %}Review — {{ submission.exam_name }}{% endblock %}
+
+{% block exams_content %}
+
+<div class="card shadow-sm p-3 mb-3">
+    <div class="d-flex justify-content-between">
+        <div>
+            <strong>{{ submission.class_subject }}</strong><br>
+            <small class="text-muted">{{ submission.academic_year.name }} · {{ submission.teacher.user.get_full_name }}</small>
+        </div>
+        <div class="text-end">
+            {% if submission.status == 'SUBMITTED' %}<span class="badge bg-info">Submitted</span>
+            {% elif submission.status == 'APPROVED' %}<span class="badge bg-success">Approved</span>
+            {% elif submission.status == 'REJECTED' %}<span class="badge bg-danger">Rejected</span>
+            {% else %}<span class="badge bg-secondary">Draft</span>{% endif %}
+            {% if submission.submitted_at %}<br><small class="text-muted">{{ submission.submitted_at|date:"d M Y, H:i" }}</small>{% endif %}
+        </div>
+    </div>
+    {% if submission.admin_remarks %}
+        <div class="alert alert-warning mt-2 mb-0 small">
+            <strong>Your remarks:</strong> {{ submission.admin_remarks }}
+        </div>
+    {% endif %}
+</div>
+
+<h6 class="text-muted">Marks entered by teacher</h6>
+<table class="table table-striped bg-white shadow-sm">
+    <thead><tr><th>#</th><th>Student</th><th>Marks</th><th>Absent</th></tr></thead>
+    <tbody>
+        {% for m in marks %}
+        <tr>
+            <td>{{ forloop.counter }}</td>
+            <td>{{ m.student.get_full_name }}</td>
+            <td>{{ m.marks }}</td>
+            <td>{{ m.is_absent|yesno:"Yes,No" }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="4" class="text-center text-muted">No marks entered.</td></tr>
+        {% endfor %}
+    </tbody>
+</table>
+
+<div class="d-flex flex-wrap gap-2 mt-3">
+    {% if can_approve %}
+    <form method="post" action="{% url 'exams:approve' submission.pk %}" class="d-inline">
+        {% csrf_token %}
+        <button class="btn btn-success"
+                onclick="return confirm('Approve this submission and generate results?');">
+            ✅ Approve & Generate Results
+        </button>
+    </form>
+    {% endif %}
+
+    {% if submission.status == 'APPROVED' %}
+    <form method="post" action="{% url 'exams:publish' submission.pk %}" class="d-inline">
+        {% csrf_token %}
+        <button class="btn btn-primary"
+                onclick="return confirm('Publish results? Students will see them immediately.');">
+            🚀 Publish Results
+        </button>
+    </form>
+    {% endif %}
+</div>
+
+{% if can_approve %}
+<hr>
+<details>
+    <summary class="text-danger">Reject this submission</summary>
+    <form method="post" action="{% url 'exams:reject' submission.pk %}" class="mt-2">
+        {% csrf_token %}
+        <div class="mb-2">
+            <label class="form-label">Remarks (required)</label>
+            {{ reject_form.remarks }}
+        </div>
+        <button class="btn btn-outline-danger btn-sm">Reject & Send Back</button>
+    </form>
+</details>
+{% endif %}
+
+<div class="mt-3">
+    <a class="btn btn-secondary" href="{% url 'exams:submission_list' %}">Back to list</a>
+</div>
+{% endblock %}

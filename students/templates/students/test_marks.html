@@ -1,0 +1,87 @@
+{% extends 'students/base.html' %}
+{% block page_title %}My Test Marks{% endblock %}
+
+{% block students_content %}
+
+<!-- Summary cards -->
+<div class="row g-3 mb-3">
+    <div class="col-md-4">
+        <div class="card text-center shadow-sm">
+            <div class="card-body">
+                <h2 class="text-primary">{{ marks|length }}</h2>
+                <small class="text-muted">Tests Attempted</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card text-center shadow-sm">
+            <div class="card-body">
+                <h2 class="text-success">
+                    {% with passed=marks|length %}
+                        {{ passed }}
+                    {% endwith %}
+                </h2>
+                <small class="text-muted">Marks Recorded</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <a class="card text-center shadow-sm text-decoration-none"
+           href="{% url 'students:test_list' %}">
+            <div class="card-body">
+                <h2 class="text-info">🧪</h2>
+                <small class="text-muted">View All Tests</small>
+            </div>
+        </a>
+    </div>
+</div>
+
+<!-- Marks table -->
+<table class="table table-striped bg-white shadow-sm">
+    <thead>
+        <tr>
+            <th>#</th>
+            <th>Test</th>
+            <th>Subject</th>
+            <th>Date</th>
+            <th>Marks</th>
+            <th>Out Of</th>
+            <th>Result</th>
+            <th>Remarks</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for m in marks %}
+        <tr>
+            <td>{{ forloop.counter }}</td>
+            <td>{{ m.test.title }}</td>
+            <td>{{ m.test.class_subject.subject.name }}</td>
+            <td>{{ m.test.date }}</td>
+            <td>
+                {% if m.marks >= m.test.pass_marks %}
+                    <span class="badge bg-success">{{ m.marks }}</span>
+                {% else %}
+                    <span class="badge bg-danger">{{ m.marks }}</span>
+                {% endif %}
+            </td>
+            <td>{{ m.test.full_marks }}</td>
+            <td>
+                {% if m.marks >= m.test.pass_marks %}
+                    <span class="text-success">✅ Pass</span>
+                {% else %}
+                    <span class="text-danger">❌ Fail</span>
+                {% endif %}
+            </td>
+            <td>{{ m.remarks|default:"—" }}</td>
+        </tr>
+        {% empty %}
+        <tr>
+            <td colspan="8" class="text-center text-muted py-4">
+                No test marks yet. Your teacher will publish them soon.
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+
+{% endblock %}

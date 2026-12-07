@@ -1,0 +1,39 @@
+{% extends 'exams/base.html' %}
+{% block page_title %}My Results{% endblock %}
+
+{% block exams_content %}
+{% if not has_results %}
+    <p class="text-muted">No results published yet.</p>
+{% else %}
+    {% for exam_name, results in grouped.items %}
+    <div class="card shadow-sm mb-3">
+        <div class="card-header bg-primary text-white">
+            <strong>{{ exam_name }}</strong>
+            <small class="float-end">{{ results.0.academic_year.name }}</small>
+        </div>
+        <div class="card-body p-0">
+            <table class="table mb-0">
+                <thead><tr><th>Subject</th><th>Obtained</th><th>Total</th><th>%</th><th>Grade</th><th>Status</th></tr></thead>
+                <tbody>
+                    {% for r in results %}
+                    <tr>
+                        <td>{{ r.submission.class_subject.subject.name }}</td>
+                        <td>{{ r.obtained_marks }}</td>
+                        <td>{{ r.total_marks }}</td>
+                        <td>{{ r.percentage }}%</td>
+                        <td><span class="badge bg-primary">{{ r.grade }}</span></td>
+                        <td>
+                            {% if r.is_pass %}<span class="badge bg-success">Pass</span>
+                            {% else %}<span class="badge bg-danger">Fail</span>{% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% endfor %}
+
+    <a class="btn btn-primary" href="{% url 'exams:student_report_card' %}">🎓 View Full Report Card</a>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,63 @@
+{% extends 'academics/base.html' %}
+{% block page_title %}Academics Dashboard{% endblock %}
+
+{% block academics_content %}
+
+{% if current_year %}
+<div class="alert alert-info">
+    Current academic year: <strong>{{ current_year.name }}</strong>
+    ({{ current_year.start_date }} → {{ current_year.end_date }})
+</div>
+{% else %}
+<div class="alert alert-warning">
+    ⚠️ No current academic year defined yet.
+    <a href="{% url 'academics:academic_year_add' %}" class="alert-link">Add one →</a>
+</div>
+{% endif %}
+
+<div class="row g-3">
+    <div class="col-md-3">
+        <a href="{% url 'academics:academic_year_list' %}" class="card text-center text-decoration-none shadow-sm h-100">
+            <div class="card-body">
+                <h2 class="text-primary">{{ total_years }}</h2>
+                <small class="text-muted">Academic Years</small>
+            </div>
+        </a>
+    </div>
+    <div class="col-md-3">
+        <a href="{% url 'academics:class_list' %}" class="card text-center text-decoration-none shadow-sm h-100">
+            <div class="card-body">
+                <h2 class="text-success">{{ total_classes }}</h2>
+                <small class="text-muted">Classes</small>
+            </div>
+        </a>
+    </div>
+    <div class="col-md-3">
+        <a href="{% url 'academics:section_list' %}" class="card text-center text-decoration-none shadow-sm h-100">
+            <div class="card-body">
+                <h2 class="text-info">{{ total_sections }}</h2>
+                <small class="text-muted">Sections</small>
+            </div>
+        </a>
+    </div>
+    <div class="col-md-3">
+        <a href="{% url 'academics:subject_list' %}" class="card text-center text-decoration-none shadow-sm h-100">
+            <div class="card-body">
+                <h2 class="text-warning">{{ total_subjects }}</h2>
+                <small class="text-muted">Subjects</small>
+            </div>
+        </a>
+    </div>
+</div>
+
+<hr class="mt-4">
+<h5>Quick Actions</h5>
+<div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-outline-primary" href="{% url 'academics:academic_year_add' %}">📅 Add Year</a>
+    <a class="btn btn-outline-success" href="{% url 'academics:class_add' %}">🏫 Add Class</a>
+    <a class="btn btn-outline-info" href="{% url 'academics:section_add' %}">🧩 Add Section</a>
+    <a class="btn btn-outline-warning" href="{% url 'academics:subject_add' %}">📚 Add Subject</a>
+    <a class="btn btn-outline-secondary" href="{% url 'academics:class_subject_add' %}">🔗 Map Subject to Class</a>
+</div>
+
+{% endblock %}

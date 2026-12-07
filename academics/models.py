@@ -3,7 +3,7 @@ from django.core.validators import MinValueValidator, MaxValueValidator
 
 
 class AcademicYear(models.Model):
-    name       = models.CharField(max_length=20, unique=True)   # e.g. "2024-2025"
+    name       = models.CharField(max_length=20, unique=True)
     start_date = models.DateField()
     end_date   = models.DateField()
     is_current = models.BooleanField(default=False)
@@ -24,12 +24,11 @@ class AcademicYear(models.Model):
 
 
 class Class(models.Model):
-    """e.g. Class 1, Class 2, ... Class 12"""
-    name       = models.CharField(max_length=50, unique=True)
-    code       = models.CharField(max_length=20, blank=True)
-    order      = models.PositiveIntegerField(default=0, help_text="For sorting")
+    name        = models.CharField(max_length=50, unique=True)
+    code        = models.CharField(max_length=20, blank=True)
+    order       = models.PositiveIntegerField(default=0)
     description = models.TextField(blank=True)
-    created_at = models.DateTimeField(auto_now_add=True)
+    created_at  = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         ordering = ['order', 'name']
@@ -40,13 +39,10 @@ class Class(models.Model):
 
 
 class Section(models.Model):
-    """e.g. A, B, C — belongs to a class"""
-    name = models.CharField(max_length=20)         # A, B, C
-    class_obj = models.ForeignKey(
-        Class, on_delete=models.CASCADE, related_name='sections'
-    )
-    capacity = models.PositiveIntegerField(default=40)
-    room_no  = models.CharField(max_length=20, blank=True)
+    name      = models.CharField(max_length=20)
+    class_obj = models.ForeignKey(Class, on_delete=models.CASCADE, related_name='sections')
+    capacity  = models.PositiveIntegerField(default=40)
+    room_no   = models.CharField(max_length=20, blank=True)
 
     class Meta:
         unique_together = ('name', 'class_obj')
@@ -71,13 +67,12 @@ class Subject(models.Model):
 
 
 class ClassSubject(models.Model):
-    """Mapping: which subject is taught in which class"""
-    class_obj      = models.ForeignKey(Class, on_delete=models.CASCADE, related_name='class_subjects')
-    subject        = models.ForeignKey(Subject, on_delete=models.CASCADE, related_name='class_subjects')
-    academic_year  = models.ForeignKey(AcademicYear, on_delete=models.CASCADE, related_name='class_subjects')
-    full_marks     = models.PositiveIntegerField(default=100, validators=[MinValueValidator(1), MaxValueValidator(500)])
-    pass_marks     = models.PositiveIntegerField(default=40)
-    is_optional    = models.BooleanField(default=False)
+    class_obj     = models.ForeignKey(Class, on_delete=models.CASCADE, related_name='class_subjects')
+    subject       = models.ForeignKey(Subject, on_delete=models.CASCADE, related_name='class_subjects')
+    academic_year = models.ForeignKey(AcademicYear, on_delete=models.CASCADE, related_name='class_subjects')
+    full_marks    = models.PositiveIntegerField(default=100, validators=[MinValueValidator(1), MaxValueValidator(500)])
+    pass_marks    = models.PositiveIntegerField(default=40)
+    is_optional   = models.BooleanField(default=False)
 
     class Meta:
         unique_together = ('class_obj', 'subject', 'academic_year')

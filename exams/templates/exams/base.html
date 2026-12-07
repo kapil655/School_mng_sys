@@ -1,0 +1,30 @@
+{% extends 'accounts/base.html' %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-3">
+        <div class="list-group shadow-sm">
+            {% if user.role in 'ADMIN SUPER_ADMIN PRINCIPAL' or user.is_superuser %}
+                <a class="list-group-item list-group-item-action" href="{% url 'exams:admin_dashboard' %}">📊 Dashboard</a>
+                <a class="list-group-item list-group-item-action" href="{% url 'exams:submission_list' %}?status=SUBMITTED">📥 Pending Submissions</a>
+                <a class="list-group-item list-group-item-action" href="{% url 'exams:submission_list' %}">📋 All Submissions</a>
+                <a class="list-group-item list-group-item-action" href="{% url 'exams:result_list' %}">🏆 All Results</a>
+            {% elif user.role == 'TEACHER' %}
+                <a class="list-group-item list-group-item-action" href="{% url 'exams:teacher_submissions' %}">📋 My Submissions</a>
+                <a class="list-group-item list-group-item-action" href="{% url 'teachers:exam_mark_list' %}">✏️ Submit Exam Marks</a>
+            {% elif user.role == 'STUDENT' %}
+                <a class="list-group-item list-group-item-action" href="{% url 'exams:student_results' %}">📊 My Results</a>
+                <a class="list-group-item list-group-item-action" href="{% url 'exams:student_report_card' %}">🎓 My Report Card</a>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="col-md-9">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h4 class="mb-0">{% block page_title %}Exams{% endblock %}</h4>
+            <div>{% block page_actions %}{% endblock %}</div>
+        </div>
+        {% block exams_content %}{% endblock %}
+    </div>
+</div>
+{% endblock %}

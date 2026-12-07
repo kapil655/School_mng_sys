@@ -1,0 +1,33 @@
+{% extends 'exams/base.html' %}
+{% block page_title %}My Exam Submissions{% endblock %}
+
+{% block exams_content %}
+<table class="table table-striped bg-white shadow-sm">
+    <thead><tr><th>Exam</th><th>Class·Subject</th><th>Year</th><th>Status</th><th>Admin Remarks</th><th></th></tr></thead>
+    <tbody>
+        {% for s in submissions %}
+        <tr>
+            <td>{{ s.exam_name }}</td>
+            <td>{{ s.class_subject }}</td>
+            <td>{{ s.academic_year.name }}</td>
+            <td>
+                {% if s.status == 'DRAFT' %}<span class="badge bg-secondary">Draft</span>
+                {% elif s.status == 'SUBMITTED' %}<span class="badge bg-info">Submitted</span>
+                {% elif s.status == 'APPROVED' %}<span class="badge bg-success">Approved</span>
+                {% else %}<span class="badge bg-danger">Rejected</span>{% endif %}
+            </td>
+            <td>{{ s.admin_remarks|default:"—" }}</td>
+            <td class="text-end">
+                {% if s.status == 'REJECTED' or s.status == 'DRAFT' %}
+                    <a class="btn btn-sm btn-outline-primary" href="{% url 'teachers:exam_mark_submit' s.pk %}">Edit / Resubmit</a>
+                {% else %}
+                    <span class="text-muted small">Locked</span>
+                {% endif %}
+            </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="6" class="text-center text-muted">No submissions yet.</td></tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endblock %}
