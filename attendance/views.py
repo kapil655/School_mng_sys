@@ -53,7 +53,7 @@ def _current_year():
 
 
 # ============================================================
-# DASHBOARD (role-aware)
+# DASHBOARD
 # ============================================================
 class DashboardView(LoginRequiredMixin, TemplateView):
     template_name = 'attendance/dashboard.html'
@@ -62,47 +62,35 @@ class DashboardView(LoginRequiredMixin, TemplateView):
         ctx = super().get_context_data(**kwargs)
         user = self.request.user
         today = timezone.localdate()
-        
         ctx['today'] = today
         ctx['role'] = getattr(user, 'role', '')
 
-        # ==========================================
-        # 1. STUDENT VIEW
-        # ==========================================
         if user.role == 'STUDENT' and hasattr(user, 'student_profile'):
             records = StudentAttendance.objects.filter(student=user)
             total = records.count()
             present = records.filter(status='P').count()
             pct = (present / total * 100) if total else 0
-            
             ctx['my_total'] = total
             ctx['my_present'] = present
             ctx['my_pct'] = round(pct, 1)
             ctx['recent'] = records.order_by('-date')[:5]
 
-        # ==========================================
-        # 2. TEACHER VIEW
-        # ==========================================
         elif user.role == 'TEACHER' and hasattr(user, 'teacher'):
             teacher = user.teacher
             records = TeacherAttendance.objects.filter(teacher=teacher)
             total = records.count()
             present = records.filter(status='P').count()
             pct = (present / total * 100) if total else 0
-            
             ctx['my_total'] = total
             ctx['my_present'] = present
             ctx['my_pct'] = round(pct, 1)
             ctx['self_marked_today'] = records.filter(date=today).exists()
             ctx['recent'] = records.order_by('-date')[:5]
 
-        # ==========================================
-        # 3. ADMIN VIEW
-        # ==========================================
         elif user.role in ('SUPER_ADMIN', 'ADMIN', 'PRINCIPAL') or user.is_superuser:
             ctx['today_student_marked'] = StudentAttendance.objects.filter(date=today).count()
             ctx['today_teacher_marked'] = TeacherAttendance.objects.filter(date=today).count()
-            
+
             students_qs = User.objects.filter(role='STUDENT', is_active=True)
             student_list = []
             for s in students_qs:
@@ -111,9 +99,7 @@ class DashboardView(LoginRequiredMixin, TemplateView):
                 s_present = s_records.filter(status='P').count()
                 s_pct = (s_present / s_total * 100) if s_total else 0
                 student_list.append({
-                    'user': s,
-                    'total': s_total,
-                    'present': s_present,
+                    'user': s, 'total': s_total, 'present': s_present,
                     'pct': round(s_pct, 1)
                 })
             ctx['admin_student_list'] = student_list
@@ -126,9 +112,7 @@ class DashboardView(LoginRequiredMixin, TemplateView):
                 t_present = t_records.filter(status='P').count()
                 t_pct = (t_present / t_total * 100) if t_total else 0
                 teacher_list.append({
-                    'teacher': t,
-                    'total': t_total,
-                    'present': t_present,
+                    'teacher': t, 'total': t_total, 'present': t_present,
                     'pct': round(t_pct, 1)
                 })
             ctx['admin_teacher_list'] = teacher_list
@@ -137,7 +121,7 @@ class DashboardView(LoginRequiredMixin, TemplateView):
 
 
 # ============================================================
-# TEACHER — take student attendance
+# TEACHER — TAKE STUDENT ATTENDANCE
 # ============================================================
 class TakeStudentAttendanceView(LoginRequiredMixin, TeacherRequiredMixin, View):
     template_name = 'attendance/student_attendance_take.html'
@@ -231,7 +215,52 @@ class TakeStudentAttendanceView(LoginRequiredMixin, TeacherRequiredMixin, View):
 
 
 # ============================================================
-# STUDENT ATTENDANCE — inline list + radio marking
+# TEACHER — SELF ATTENDANCE
+# ============================================================
+class TeacherSelfAttendanceView(LoginRequiredMixin, TeacherRequiredMixin, View):
+    template_name = 'attendance/teacher_self_attendance.html'
+
+    def get(self, request):
+        teacher = request.user.teacher
+        today = timezone.localdate()
+        today_record = TeacherAttendance.objects.filter(teacher=teacher, date=today).first()
+        recent = TeacherAttendance.objects.filter(teacher=teacher).order_by('-date')[:15]
+        return render(request, self.template_name, {
+            'teacher': teacher,
+            'today': today,
+            'today_record': today_record,
+            'recent': recent,
+            'form': TeacherSelfAttendanceForm(teacher=teacher),
+        })
+
+    def post(self, request):
+        teacher = request.user.teacher
+        form = TeacherSelfAttendanceForm(request.POST, teacher=teacher)
+        if form.is_valid():
+            record = form.save(commit=False)
+            existing = TeacherAttendance.objects.filter(
+                teacher=teacher, date=record.date).first()
+            if existing:
+                existing.status = record.status
+                existing.remarks = record.remarks
+                existing.save()
+                messages.success(request, f"Updated attendance for {record.date}.")
+            else:
+                record.save()
+                messages.success(request, f"Attendance marked for {record.date}.")
+            return redirect('attendance:teacher_self')
+        return render(request, self.template_name, {
+            'teacher': teacher,
+            'today': timezone.localdate(),
+            'form': form,
+            'today_record': TeacherAttendance.objects.filter(
+                teacher=teacher, date=timezone.localdate()).first(),
+            'recent': TeacherAttendance.objects.filter(teacher=teacher).order_by('-date')[:15],
+        })
+
+
+# ============================================================
+# STUDENT ATTENDANCE LIST (admin/teacher view)
 # ============================================================
 class StudentAttendanceListView(LoginRequiredMixin, View):
     template_name = 'attendance/student_attendance_list.html'
@@ -344,52 +373,7 @@ class StudentAttendanceListView(LoginRequiredMixin, View):
 
 
 # ============================================================
-# TEACHER — self attendance
-# ============================================================
-class TeacherSelfAttendanceView(LoginRequiredMixin, TeacherRequiredMixin, View):
-    template_name = 'attendance/teacher_self_attendance.html'
-
-    def get(self, request):
-        teacher = request.user.teacher
-        today = timezone.localdate()
-        today_record = TeacherAttendance.objects.filter(teacher=teacher, date=today).first()
-        recent = TeacherAttendance.objects.filter(teacher=teacher).order_by('-date')[:15]
-        return render(request, self.template_name, {
-            'teacher': teacher,
-            'today': today,
-            'today_record': today_record,
-            'recent': recent,
-            'form': TeacherSelfAttendanceForm(teacher=teacher),
-        })
-
-    def post(self, request):
-        teacher = request.user.teacher
-        form = TeacherSelfAttendanceForm(request.POST, teacher=teacher)
-        if form.is_valid():
-            record = form.save(commit=False)
-            existing = TeacherAttendance.objects.filter(
-                teacher=teacher, date=record.date).first()
-            if existing:
-                existing.status = record.status
-                existing.remarks = record.remarks
-                existing.save()
-                messages.success(request, f"Updated attendance for {record.date}.")
-            else:
-                record.save()
-                messages.success(request, f"Attendance marked for {record.date}.")
-            return redirect('attendance:teacher_self')
-        return render(request, self.template_name, {
-            'teacher': teacher,
-            'today': timezone.localdate(),
-            'form': form,
-            'today_record': TeacherAttendance.objects.filter(
-                teacher=teacher, date=timezone.localdate()).first(),
-            'recent': TeacherAttendance.objects.filter(teacher=teacher).order_by('-date')[:15],
-        })
-
-
-# ============================================================
-# ADMIN — teacher attendance (inline list + radio marking)
+# ADMIN — TEACHER ATTENDANCE GRID
 # ============================================================
 class TeacherAttendanceListView(LoginRequiredMixin, AdminRequiredMixin, View):
     template_name = 'attendance/teacher_attendance_list.html'
@@ -453,7 +437,7 @@ class TeacherAttendanceListView(LoginRequiredMixin, AdminRequiredMixin, View):
 
 
 # ============================================================
-# STUDENT — own attendance
+# STUDENT — MY ATTENDANCE (READ-ONLY)
 # ============================================================
 class MyAttendanceView(LoginRequiredMixin, StudentRequiredMixin, View):
     template_name = 'attendance/my_attendance.html'
@@ -461,21 +445,25 @@ class MyAttendanceView(LoginRequiredMixin, StudentRequiredMixin, View):
     def get(self, request):
         user = request.user
         records = StudentAttendance.objects.filter(student=user).select_related(
-            'section__class_obj', 'academic_year').order_by('-date')
+            'section__class_obj', 'academic_year'
+        ).order_by('-date')
 
         total = records.count()
         present = records.filter(status='P').count()
         absent = records.filter(status='A').count()
         late = records.filter(status='L').count()
         leave = records.filter(status='LVE').count()
-        pct = (present / total * 100) if total else 0
+        pct = round((present / total * 100) if total else 0, 1)
+
+        # Debug print — watch your runserver terminal
+        print(f"🔍 MyAttendanceView: {user.email} → {total} records, {present} present, {pct}%")
 
         return render(request, self.template_name, {
-            'records': records[:100],
+            'records': records,
             'total': total,
             'present': present,
             'absent': absent,
             'late': late,
             'leave': leave,
-            'pct': round(pct, 1),
+            'pct': pct,
         })

@@ -1,0 +1,118 @@
+{% extends 'attendance/base.html' %}
+{% block page_title %}Take Student Attendance{% endblock %}
+
+{% block attendance_content %}
+
+<!-- Section + Date filter -->
+<form method="get" class="card shadow-sm p-3 mb-3">
+    <div class="row g-2 align-items-end">
+        <div class="col-md-5">
+            <label class="form-label">Section</label>
+            <select name="section" class="form-select" required>
+                <option value="">— select section —</option>
+                {% for s in form.section.field.queryset %}
+                    <option value="{{ s.id }}"
+                        {% if selected_section == s.id|stringformat:'s' %}selected{% endif %}>
+                        {{ s.class_obj.name }} — {{ s.name }}
+                    </option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-4">
+            <label class="form-label">Date</label>
+            <input type="date" name="date" class="form-control"
+                   value="{{ selected_date|default:'' }}" required>
+        </div>
+        <div class="col-md-3">
+            <button class="btn btn-primary w-100">Load Students</button>
+        </div>
+    </div>
+</form>
+
+<!-- Attendance form -->
+{% if rows %}
+<form method="post" class="card shadow-sm p-3">
+    {% csrf_token %}
+    <input type="hidden" name="section" value="{{ selected_section }}">
+    <input type="hidden" name="date" value="{{ selected_date }}">
+
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <strong>Mark attendance for {{ selected_date }}</strong>
+        <div class="d-flex gap-2">
+            <button type="button" class="btn btn-sm btn-outline-success" onclick="setAll('P')">All Present</button>
+            <button type="button" class="btn btn-sm btn-outline-danger"  onclick="setAll('A')">All Absent</button>
+        </div>
+    </div>
+
+    <table class="table table-striped bg-white align-middle">
+        <thead>
+            <tr>
+                <th style="width:50px;">#</th>
+                <th>Student</th>
+                <th style="width:400px;">Status</th>
+                <th>Remarks</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for row in rows %}
+            <tr>
+                <td>{{ forloop.counter }}</td>
+                <td>{{ row.student.get_full_name }}</td>
+                <td>
+                    <div class="d-flex gap-3">
+                        <div class="form-check">
+                            <input class="form-check-input status-radio" type="radio"
+                                   name="status_{{ row.student.id }}"
+                                   id="p_{{ row.student.id }}"
+                                   value="P"
+                                   {% if row.status == 'P' %}checked{% endif %}>
+                            <label class="form-check-label" for="p_{{ row.student.id }}">Present</label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input status-radio" type="radio"
+                                   name="status_{{ row.student.id }}"
+                                   id="a_{{ row.student.id }}"
+                                   value="A"
+                                   {% if row.status == 'A' %}checked{% endif %}>
+                            <label class="form-check-label" for="a_{{ row.student.id }}">Absent</label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input status-radio" type="radio"
+                                   name="status_{{ row.student.id }}"
+                                   id="l_{{ row.student.id }}"
+                                   value="L"
+                                   {% if row.status == 'L' %}checked{% endif %}>
+                            <label class="form-check-label" for="l_{{ row.student.id }}">Late</label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input status-radio" type="radio"
+                                   name="status_{{ row.student.id }}"
+                                   id="lve_{{ row.student.id }}"
+                                   value="LVE"
+                                   {% if row.status == 'LVE' %}checked{% endif %}>
+                            <label class="form-check-label" for="lve_{{ row.student.id }}">Leave</label>
+                        </div>
+                    </div>
+                </td>
+                <td>
+                    <input type="text" name="remarks_{{ row.student.id }}"
+                           class="form-control form-control-sm"
+                           value="{{ row.remarks }}" placeholder="optional">
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    <button class="btn btn-primary px-4">💾 Save Attendance</button>
+</form>
+
+<script>
+function setAll(value) {
+    document.querySelectorAll('.status-radio').forEach(function(radio) {
+        if (radio.value === value) radio.checked = true;
+    });
+}
+</script>
+{% endif %}
+{% endblock %}

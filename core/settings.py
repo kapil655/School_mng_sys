@@ -52,7 +52,6 @@ INSTALLED_APPS = [
 ]
 # settings.py
 ALLOWED_HOSTS = ['localhost', '127.0.0.1', '.vercel.app']
-   
 
 AUTH_USER_MODEL = 'accounts.User'
 LOGIN_URL = 'accounts:login'
