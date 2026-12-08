@@ -47,8 +47,7 @@
             <strong>{{ pct }}% of {{ total }} days</strong>
         </div>
         <div class="progress" style="height: 22px;">
-            <div class="progress-bar {% if pct >= 75 %}bg-success{% elif pct >= 50 %}bg-warning{% else %}bg-danger{% endif %}"
-                 style="width: {{ pct }}%;">
+            <div class="progress-bar {% if pct >= 75 %}bg-success{% elif pct >= 50 %}bg-warning{% else %}bg-danger{% endif %}" style="width: {{ pct }}%">
                 {{ pct }}%
             </div>
         </div>
