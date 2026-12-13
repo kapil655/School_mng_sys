@@ -1,0 +1,43 @@
+{% extends 'accounts/base.html' %}
+{% block title %}Student Report Card{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-end mb-2">
+    <button class="btn btn-sm btn-outline-primary" onclick="window.print()">Print / Save PDF</button>
+</div>
+<div class="card shadow-sm p-4">
+    <div class="text-center mb-3">
+        <h4>School Management System</h4>
+        <p class="text-muted mb-0">Report Card — {{ academic_year.name|default:"—" }}</p>
+    </div>
+    <hr>
+    <div class="row mb-3">
+        <div class="col-md-6">
+            <p><strong>Name:</strong> {{ student.user.get_full_name }}</p>
+            <p><strong>Roll Number:</strong> {{ student.roll_number }}</p>
+            <p><strong>Class:</strong> {{ student.section|default:"—" }}</p>
+        </div>
+        <div class="col-md-6 text-md-end">
+            <p><strong>Academic Year:</strong> {{ academic_year.name|default:"—" }}</p>
+            <p><strong>Printed:</strong> {{ print_date }}</p>
+        </div>
+    </div>
+    <table class="table table-bordered">
+        <thead><tr><th>Subject</th><th>Obtained</th><th>Total</th><th>Percentage</th><th>Grade</th><th>Status</th></tr></thead>
+        <tbody>
+        {% for result in results %}
+            <tr>
+                <td>{{ result.submission.class_subject.subject.name }}</td>
+                <td>{{ result.obtained_marks }}</td>
+                <td>{{ result.total_marks }}</td>
+                <td>{{ result.percentage }}%</td>
+                <td>{{ result.grade }}</td>
+                <td>{% if result.is_pass %}Pass{% else %}Fail{% endif %}</td>
+            </tr>
+        {% empty %}
+            <tr><td colspan="6" class="text-center text-muted">No published results.</td></tr>
+        {% endfor %}
+        </tbody>
+        <tfoot><tr><th>Overall</th><th>{{ total_obtained|floatformat:2 }}</th><th>{{ total_max|floatformat:2 }}</th><th>{{ overall_percentage }}%</th><th colspan="2"></th></tr></tfoot>
+    </table>
+</div>
+{% endblock %}

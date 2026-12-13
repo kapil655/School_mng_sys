@@ -184,6 +184,14 @@ class PublishResultsView(LoginRequiredMixin, AdminRequiredMixin, View):
         count = 0
         for r in Result.objects.filter(submission=sub, is_published=False):
             r.publish()
+            from notifications.services import notify_student_and_parents
+            notify_student_and_parents(
+                r.student,
+                "Exam result published",
+                f"{sub.exam_name} results have been published.",
+                category='EXAM',
+                url='/exams/my-results/',
+            )
             count += 1
 
         messages.success(request, f"Published {count} result(s) — students can now see them.")

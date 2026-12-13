@@ -2,22 +2,21 @@
 {% block page_title %}My Subjects{% endblock %}
 
 {% block students_content %}
-
-<div class="row g-3">
+<div class="row g-4">
     {% for cs in class_subjects %}
     <div class="col-md-4">
-        <div class="card shadow-sm h-100">
+        <div class="card shadow-sm h-100 border-0 border-top border-4 border-primary">
             <div class="card-body">
-                <div class="d-flex justify-content-between align-items-start">
-                    <div>
-                        <h5 class="mb-1">{{ cs.subject.name }}</h5>
-                        <small class="text-muted">{{ cs.subject.code }}</small>
-                    </div>
+                <div class="d-flex justify-content-between align-items-start mb-2">
+                    <h5 class="card-title fw-bold text-dark mb-0">{{ cs.subject.name }}</h5>
                     {% if cs.is_optional %}
                         <span class="badge bg-warning text-dark">Optional</span>
                     {% endif %}
                 </div>
+                <h6 class="text-muted small mb-3">{{ cs.subject.code }}</h6>
+                
                 <hr>
+                
                 <p class="mb-1 small"><strong>Class:</strong> {{ cs.class_obj.name }}</p>
                 <p class="mb-1 small"><strong>Year:</strong> {{ cs.academic_year.name }}</p>
                 <p class="mb-1 small"><strong>Full Marks:</strong> {{ cs.full_marks }}</p>
@@ -27,11 +26,11 @@
     </div>
     {% empty %}
     <div class="col-12">
-        <div class="alert alert-info">
-            No subjects assigned to your class yet. Contact your teacher or admin.
+        <div class="alert alert-info text-center py-4">
+            <h5 class="mb-1">📚 No Subjects Assigned</h5>
+            <p class="mb-0 text-muted">Your class doesn't have any subjects mapped yet. Please contact the Admin.</p>
         </div>
     </div>
     {% endfor %}
 </div>
-
 {% endblock %}

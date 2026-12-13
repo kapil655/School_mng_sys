@@ -159,8 +159,23 @@ class HomeworkCreateView(LoginRequiredMixin, TeacherRequiredMixin, CreateView):
 
     def form_valid(self, form):
         form.instance.teacher = _get_teacher(self.request)
+        homework = form.save()
+        from accounts.models import User
+        from notifications.services import notify_student_and_parents
+        students = User.objects.filter(
+            role='STUDENT',
+            is_active=True,
+            student_profile__section__class_obj=homework.class_subject.class_obj,
+        )
+        for student in students:
+            notify_student_and_parents(
+                student,
+                "New homework assigned",
+                f"{homework.title} - due {homework.due_date}",
+                category='HOMEWORK',
+            )
         messages.success(self.request, "Homework assigned.")
-        return super().form_valid(form)
+        return redirect(self.success_url)
 
 
 class HomeworkUpdateView(LoginRequiredMixin, TeacherRequiredMixin, UpdateView):

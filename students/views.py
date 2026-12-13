@@ -3,9 +3,11 @@ from django.contrib import messages
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse_lazy
 from django.views.generic import ListView, DetailView, UpdateView, View
+from django.db.models import Avg
 
 from academics.models import ClassSubject
 from teachers.models import (Grade, Feedback, Homework, Test, TestMark, ExamMark)
+from accounts.models import User
 from .models import Student
 from .forms import StudentProfileForm
 
@@ -25,16 +27,16 @@ class StudentRequiredMixin(UserPassesTestMixin):
 def _get_student(request):
     return get_object_or_404(Student, user=request.user)
 
-
 def _my_class_subjects(request):
-    """Subjects mapped to the student's class."""
+    """Returns all subjects mapped to the student's class."""
     s = _get_student(request)
     if not s.section or not s.academic_year:
         return ClassSubject.objects.none()
+    
     return ClassSubject.objects.filter(
         class_obj=s.section.class_obj,
         academic_year=s.academic_year,
-    ).select_related('subject', 'academic_year', 'class_obj')
+    ).select_related('subject', 'academic_year', 'class_obj').order_by('subject__name')
 
 
 # ---------- DASHBOARD ----------
@@ -162,21 +164,6 @@ class MyTestMarksView(LoginRequiredMixin, StudentRequiredMixin, ListView):
 class MyExamMarksView(LoginRequiredMixin, StudentRequiredMixin, ListView):
     template_name = 'students/exam_marks.html'
     context_object_name = 'marks'
-
-    def get_queryset(self):
-        # Only show marks from submissions that were SUBMITTED or APPROVED
-        return ExamMark.objects.filter(
-            student=self.request.user,
-            submission__status__in=['SUBMITTED', 'APPROVED'],
-        ).select_related(
-            'submission__class_subject__subject',
-            'submission__exam_name',
-        ).order_by('-submission__submitted_at')
-
-class MyExamMarksView(LoginRequiredMixin, StudentRequiredMixin, ListView):
-    template_name = 'students/exam_marks.html'
-    context_object_name = 'marks'
-    model = ExamMark            # ← fallback in case get_queryset errors
 
     def get_queryset(self):
         return ExamMark.objects.filter(

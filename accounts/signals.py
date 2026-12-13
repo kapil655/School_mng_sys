@@ -2,43 +2,56 @@ from django.db.models.signals import post_save
 from django.dispatch import receiver
 from .models import User, Profile
 
-
 @receiver(post_save, sender=User)
 def create_profile(sender, instance, created, **kwargs):
     if created:
         Profile.objects.get_or_create(user=instance)
         _ensure_role_profile(instance)
 
-
 def _ensure_role_profile(user):
-    """Auto-create Teacher/Student rows AND assign a section + fee invoice."""
     try:
+        if user.role == 'PARENT':
+            from .models import ParentProfile
+            ParentProfile.objects.get_or_create(user=user)
         if user.role == 'TEACHER':
             from teachers.models import Teacher
             Teacher.objects.get_or_create(
-                user=user,
-                defaults={'employee_id': f'T{user.id:04d}'},
+                user=user, defaults={'employee_id': f'T{user.id:04d}'}
             )
-
+            
         elif user.role == 'STUDENT':
             from students.models import Student
-            from academics.models import Section, AcademicYear
+            from academics.models import Section, AcademicYear, ClassSubject
             
-            student, created = Student.objects.get_or_create(
+            student, _ = Student.objects.get_or_create(
                 user=user,
-                defaults={'roll_number': f'R{user.id:04d}'},
+                defaults={'roll_number': f'C{user.id}R1'},
             )
             
-            # Auto-assign the first section + current academic year
-            if created or not student.section:
-                default_section = Section.objects.first()
-                current_year = AcademicYear.objects.filter(is_current=True).first()
-                if default_section and current_year:
+            selected_class = getattr(user, '_selected_class', None)
+            selected_elective = getattr(user, '_selected_elective', None)
+            current_year = AcademicYear.objects.filter(is_current=True).first()
+            
+            if selected_class and current_year:
+                # 1. Assign to Section
+                default_section = Section.objects.filter(class_obj=selected_class).first()
+                if default_section:
                     student.section = default_section
                     student.academic_year = current_year
                     student.save()
+                    
+                # 2. Register Elective subject if chosen
+                if selected_elective:
+                    # Create a specific ClassSubject entry for just this student's elective
+                    # (Assuming the base subjects are already mapped by Admin)
+                    ClassSubject.objects.get_or_create(
+                        class_obj=selected_class,
+                        subject=selected_elective,
+                        academic_year=current_year,
+                        defaults={'full_marks': 100, 'pass_marks': 40}
+                    )
             
-            # Auto-generate an initial Fee invoice
+            # 3. Auto-generate Fee Invoice
             from fees.models import FeeStructure, Invoice
             if student.section:
                 fee_structure = FeeStructure.objects.filter(
@@ -48,11 +61,8 @@ def _ensure_role_profile(user):
                 
                 if fee_structure:
                     Invoice.objects.get_or_create(
-                        student=user,
-                        fee_structure=fee_structure,
+                        student=user, fee_structure=fee_structure,
                         defaults={'amount_due': fee_structure.amount}
                     )
-                    
-    except Exception:
-        # Fails silently on first run before all tables exist
+    except Exception as e:
         pass

@@ -1,0 +1,11 @@
+{% extends 'accounts/base.html' %}
+{% block title %}Child Attendance{% endblock %}
+{% block content %}
+<h3>{{ student.user.get_full_name }} — Attendance</h3>
+<p>Recent attendance percentage: <strong>{{ percentage }}%</strong></p>
+<table class="table table-striped"><thead><tr><th>Date</th><th>Status</th><th>Remarks</th></tr></thead><tbody>
+{% for record in records %}
+<tr><td>{{ record.date }}</td><td>{{ record.get_status_display }}</td><td>{{ record.remarks|default:'—' }}</td></tr>
+{% empty %}<tr><td colspan="3" class="text-muted">No attendance records.</td></tr>{% endfor %}
+</tbody></table>
+{% endblock %}

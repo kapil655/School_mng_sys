@@ -1,0 +1,65 @@
+{% extends 'accounts/base.html' %}
+{% block title %}Reports & Exports{% endblock %}
+{% block content %}
+<h3 class="mb-3">Reports & Exports</h3>
+<div class="row g-3">
+    <div class="col-md-4">
+        <div class="card shadow-sm h-100">
+            <div class="card-body">
+                <h5>Attendance Report</h5>
+                <form method="get" action="{% url 'reports:attendance_csv' %}">
+                    <label class="form-label">From</label>
+                    <input class="form-control mb-2" type="date" name="from">
+                    <label class="form-label">To</label>
+                    <input class="form-control mb-3" type="date" name="to">
+                    <button class="btn btn-outline-success">Download CSV</button>
+                </form>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card shadow-sm h-100">
+            <div class="card-body">
+                <h5>Fee Collection</h5>
+                <p class="text-muted">Invoice balances and payment status.</p>
+                <a class="btn btn-outline-warning" href="{% url 'reports:fees_csv' %}">Download CSV</a>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card shadow-sm h-100">
+            <div class="card-body">
+                <h5>Exam Results</h5>
+                <form method="get" action="{% url 'reports:results_csv' %}">
+                    <select class="form-control mb-3" name="year">
+                        <option value="">All academic years</option>
+                        {% for year in years %}<option value="{{ year.pk }}">{{ year.name }}</option>{% endfor %}
+                    </select>
+                    <button class="btn btn-outline-primary">Download CSV</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card shadow-sm mt-4">
+    <div class="card-header">Print Report Cards</div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-sm mb-0">
+                <thead><tr><th>Roll</th><th>Student</th><th>Class</th><th></th></tr></thead>
+                <tbody>
+                {% for student in students %}
+                <tr>
+                    <td>{{ student.roll_number }}</td>
+                    <td>{{ student.user.get_full_name }}</td>
+                    <td>{{ student.section|default:"—" }}</td>
+                    <td><a class="btn btn-sm btn-outline-dark" href="{% url 'reports:student_report_card' student.pk %}">Report Card</a></td>
+                </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

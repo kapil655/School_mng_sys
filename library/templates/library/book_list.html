@@ -1,0 +1,118 @@
+{% extends 'accounts/base.html' %}
+{% block title %}Library Books{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h3>📚 Library Books</h3>
+    {% if user.role == 'ADMIN' or user.role == 'SUPER_ADMIN' or user.is_superuser %}
+        <a href="{% url 'library:book_add' %}" class="btn btn-primary">+ Add Book</a>
+    {% else %}
+        <a href="{% url 'library:my_books' %}" class="btn btn-outline-primary">📖 My Borrowed Books</a>
+    {% endif %}
+</div>
+
+<!-- 🚨 CATEGORY TABS & CLASS FILTER (Only for Students/Teachers) 🚨 -->
+{% if user.role != 'ADMIN' and not user.is_superuser %}
+<div class="card shadow-sm border-0 mb-4">
+    <div class="card-body p-0">
+        <!-- Category Tabs -->
+        <ul class="nav nav-pills nav-fill p-3 border-bottom bg-light gap-2">
+            <li class="nav-item">
+                <a class="nav-link {% if not selected_category %}active{% endif %} fw-bold text-dark" 
+                   href="?class={{ selected_class }}">
+                    All Books
+                </a>
+            </li>
+            {% for value, label in category_choices %}
+            <li class="nav-item">
+                <a class="nav-link {% if selected_category == value %}active{% endif %} fw-bold text-dark" 
+                   href="?class={{ selected_class }}&category={{ value }}">
+                    {{ label }}
+                </a>
+            </li>
+            {% endfor %}
+        </ul>
+        
+        <!-- Class Filter -->
+        <div class="p-3 d-flex align-items-center gap-3">
+            <label class="fw-bold mb-0 text-muted">Filter by Class:</label>
+            <form method="get" class="m-0">
+                <input type="hidden" name="category" value="{{ selected_category }}">
+                <select name="class" class="form-select form-select-sm" onchange="this.form.submit()">
+                    {% for value, label in class_choices %}
+                        <option value="{{ value }}" {% if selected_class == value %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </form>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- BOOK TABLE -->
+<div class="card shadow-sm border-0">
+    <div class="card-body p-0">
+        <table class="table table-hover mb-0 align-middle">
+            <thead class="table-light">
+                <tr>
+                    <th>Title</th>
+                    <th>Author</th>
+                    <th>Class</th>
+                    <th>Category</th>
+                    <th>Available</th>
+                    {% if user.role != 'ADMIN' and not user.is_superuser %}
+                    <th>Action</th>
+                    {% endif %}
+                </tr>
+            </thead>
+            <tbody>
+                {% for book in books %}
+                <tr>
+                    <td class="fw-bold">{{ book.title }}</td>
+                    <td>{{ book.author }}</td>
+                    <td><span class="badge bg-secondary">{{ book.get_book_class_display }}</span></td>
+                    <td>
+                        {% if book.category == 'ACADEMIC' %}
+                            <span class="badge bg-primary">Academic / Textbook</span>
+                        {% elif book.category == 'BIOGRAPHY' %}
+                            <span class="badge bg-purple" style="background-color: #6f42c1; color: white;">Biography</span>
+                        {% elif book.category == 'FICTION' %}
+                            <span class="badge bg-orange" style="background-color: #fd7e14; color: white;">Fiction / Novel</span>
+                        {% elif book.category == 'SCIENCE' %}
+                            <span class="badge bg-success">Science & Technology</span>
+                        {% elif book.category == 'HISTORY' %}
+                            <span class="badge bg-dark">History & Society</span>
+                        {% else %}
+                            <span class="badge bg-secondary">Other</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if book.available_copies > 0 %}
+                            <span class="badge bg-success">{{ book.available_copies }} Available</span>
+                        {% else %}
+                            <span class="badge bg-danger">Out of Stock</span>
+                        {% endif %}
+                    </td>
+                    {% if user.role != 'ADMIN' and not user.is_superuser %}
+                    <td>
+                        {% if book.available_copies > 0 %}
+                        <a href="{% url 'library:borrow_book' book.pk %}" class="btn btn-primary btn-sm">📖 Rent</a>
+                        {% else %}
+                        <button class="btn btn-secondary btn-sm" disabled>Unavailable</button>
+                        {% endif %}
+                    </td>
+                    {% endif %}
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="6" class="text-center py-5 text-muted">
+                        <h4>📭 No Books Found</h4>
+                        <p>No books match your search criteria.</p>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

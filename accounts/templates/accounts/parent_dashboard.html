@@ -1,0 +1,36 @@
+{% extends 'accounts/base.html' %}
+{% block title %}Parent Dashboard{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <h3 class="mb-0">Parent Dashboard</h3>
+        <small class="text-muted">{{ request.user.get_full_name }}</small>
+    </div>
+</div>
+
+<div class="row g-3">
+    {% for student in children %}
+    <div class="col-md-6">
+        <div class="card shadow-sm h-100">
+            <div class="card-body">
+                <h5>{{ student.user.get_full_name }}</h5>
+                <p class="text-muted mb-3">
+                    Roll #{{ student.roll_number }}
+                    {% if student.section %} · {{ student.section }}{% endif %}
+                </p>
+                <div class="d-grid d-md-flex gap-2">
+                    <a class="btn btn-outline-success btn-sm" href="{% url 'accounts:parent_child_attendance' student.pk %}">Attendance</a>
+                    <a class="btn btn-outline-primary btn-sm" href="{% url 'accounts:parent_child_results' student.pk %}">Results</a>
+                    <a class="btn btn-outline-warning btn-sm" href="{% url 'accounts:parent_child_fees' student.pk %}">Fees</a>
+                    <a class="btn btn-outline-secondary btn-sm" href="{% url 'accounts:parent_child_homework' student.pk %}">Homework</a>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% empty %}
+    <div class="col-12">
+        <div class="alert alert-info">No children are linked to this account yet. Please contact the administrator.</div>
+    </div>
+    {% endfor %}
+</div>
+{% endblock %}

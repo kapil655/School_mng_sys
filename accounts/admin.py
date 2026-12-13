@@ -3,7 +3,7 @@ from django.contrib import admin
 # Register your models here.
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
-from .models import User, Profile
+from .models import User, Profile, ParentProfile
 
 class ProfileInline(admin.StackedInline):
     model = Profile
@@ -35,3 +35,10 @@ class UserAdmin(BaseUserAdmin):
 class ProfileAdmin(admin.ModelAdmin):
     list_display = ('user', 'gender', 'dob', 'created_at')
     search_fields = ('user__email', 'user__first_name')
+
+
+@admin.register(ParentProfile)
+class ParentProfileAdmin(admin.ModelAdmin):
+    list_display = ('user', 'relation', 'created_at')
+    filter_horizontal = ('children',)
+    search_fields = ('user__email', 'user__first_name', 'user__last_name')

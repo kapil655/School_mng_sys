@@ -1,0 +1,10 @@
+{% extends 'accounts/base.html' %}
+{% block title %}Child Results{% endblock %}
+{% block content %}
+<h3>{{ student.user.get_full_name }} — Published Results</h3>
+<table class="table table-striped"><thead><tr><th>Exam</th><th>Subject</th><th>Marks</th><th>Grade</th></tr></thead><tbody>
+{% for result in results %}
+<tr><td>{{ result.submission.exam_name }}</td><td>{{ result.submission.class_subject.subject.name }}</td><td>{{ result.obtained_marks }}/{{ result.total_marks }} ({{ result.percentage }}%)</td><td>{{ result.grade }}</td></tr>
+{% empty %}<tr><td colspan="4" class="text-muted">No published results.</td></tr>{% endfor %}
+</tbody></table>
+{% endblock %}

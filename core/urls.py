@@ -18,6 +18,9 @@ urlpatterns = [
     path('timetable/', include('timetable.urls')),
     path('notices/', include('notices.urls')),
     path('fees/',include('fees.urls')),
+    path('library/',include('library.urls')),
+    path('notifications/', include('notifications.urls')),
+    path('reports/', include('reports.urls')),
     
 
 ]

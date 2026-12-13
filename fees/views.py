@@ -63,6 +63,15 @@ class RecordPaymentView(LoginRequiredMixin, AdminRequiredMixin, CreateView):
         # Update invoice
         invoice.amount_paid += payment.amount
         invoice.save()
+
+        from notifications.services import notify_student_and_parents
+        notify_student_and_parents(
+            invoice.student,
+            "Fee payment received",
+            f"Payment of Rs. {payment.amount} recorded for {invoice.fee_structure.category.name}.",
+            category='FEE',
+            url='/fees/my-invoices/',
+        )
         
         messages.success(self.request, f"Payment of {payment.amount} recorded.")
         return redirect('fees:invoice_list')

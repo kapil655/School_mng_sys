@@ -1,0 +1,78 @@
+{% extends 'accounts/base.html' %}
+{% block title %}My Borrowed Books{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h3>📖 My Borrowed Books</h3>
+    <a href="{% url 'library:book_list' %}" class="btn btn-primary btn-sm">Browse Catalog</a>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-6">
+        <div class="card text-center shadow-sm border-primary">
+            <div class="card-body">
+                <h2 class="text-primary fw-bold">{{ currently_holding }}</h2>
+                <small class="text-muted">Books Currently Held</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card text-center shadow-sm border-danger">
+            <div class="card-body">
+                <h2 class="text-danger fw-bold">Rs. {{ total_fines }}</h2>
+                <small class="text-muted">Total Fines</small>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card shadow-sm">
+    <div class="card-body p-0">
+        <table class="table table-hover mb-0 align-middle">
+            <thead class="table-light">
+                <tr>
+                    <th>Book</th>
+                    <th>Issue Date</th>
+                    <th>Due Date</th>
+                    <th>Status</th>
+                    <th>Fine</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for i in issues %}
+                <tr>
+                    <td class="fw-bold">{{ i.book.title }}</td>
+                    <td>{{ i.issue_date }}</td>
+                    <td>{{ i.due_date }}</td>
+                    <td>
+                        <span class="badge {% if i.status == 'ISSUED' %}bg-warning text-dark{% else %}bg-success{% endif %}">
+                            {{ i.get_status_display }}
+                        </span>
+                    </td>
+                    <td>Rs. {{ i.fine_amount }}</td>
+                    <td>
+                        {% if i.status == 'ISSUED' %}
+                        <form method="post" action="{% url 'library:student_return_book' i.pk %}">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-sm btn-outline-success" onclick="return confirm('Are you sure you want to return this book?');">
+                                ↩️ Return Book
+                            </button>
+                        </form>
+                        {% else %}
+                        <span class="text-muted small">Returned on {{ i.return_date }}</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="6" class="text-center py-5 text-muted">
+                        You haven't borrowed any books yet.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}  

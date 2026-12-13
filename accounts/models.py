@@ -92,3 +92,22 @@ class Profile(models.Model):
 
     def __str__(self):
         return f"Profile: {self.user.email}"
+
+
+class ParentProfile(models.Model):
+    user = models.OneToOneField(
+        User,
+        on_delete=models.CASCADE,
+        related_name='parent_profile',
+        limit_choices_to={'role': 'PARENT'},
+    )
+    children = models.ManyToManyField(
+        'students.Student',
+        blank=True,
+        related_name='parents',
+    )
+    relation = models.CharField(max_length=50, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"Parent: {self.user.get_full_name()}"

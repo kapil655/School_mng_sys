@@ -19,4 +19,11 @@ urlpatterns = [
 
     # Users (admin)
     path('users/',           views.user_list,       name='user_list'),
+
+    # Parent portal
+    path('parent/dashboard/', views.parent_dashboard, name='parent_dashboard'),
+    path('parent/child/<int:student_id>/attendance/', views.parent_child_attendance, name='parent_child_attendance'),
+    path('parent/child/<int:student_id>/results/', views.parent_child_results, name='parent_child_results'),
+    path('parent/child/<int:student_id>/fees/', views.parent_child_fees, name='parent_child_fees'),
+    path('parent/child/<int:student_id>/homework/', views.parent_child_homework, name='parent_child_homework'),
 ]

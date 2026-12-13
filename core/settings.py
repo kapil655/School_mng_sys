@@ -23,7 +23,7 @@ SECRET_KEY = os.environ.get(
 )
 
 # DEBUG: False by default (production-safe). Set env DEBUG=True locally.
-DEBUG = os.environ.get('DEBUG', 'False').lower() in ('true', '1', 'yes')
+DEBUG = True
 
 
 # ============================================================
@@ -70,6 +70,9 @@ INSTALLED_APPS = [
     'fees',
     'timetable',
     'notices',
+    'library',
+    'notifications',
+    'reports',
 ]
 
 
@@ -105,6 +108,7 @@ TEMPLATES = [
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
                 'django.template.context_processors.media',
+                'notifications.context_processors.notification_counts',
             ],
         },
     },

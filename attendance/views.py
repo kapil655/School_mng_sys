@@ -208,6 +208,16 @@ class TakeStudentAttendanceView(LoginRequiredMixin, TeacherRequiredMixin, View):
                     'marked_by': teacher,
                 },
             )
+            student = User.objects.filter(pk=student_id).first()
+            if student:
+                from notifications.services import notify_student_and_parents
+                notify_student_and_parents(
+                    student,
+                    "Attendance updated",
+                    f"Attendance for {date}: {dict(StudentAttendance.Status.choices).get(value, value)}",
+                    category='ATTENDANCE',
+                    url='/attendance/my-attendance/',
+                )
             count += 1
 
         messages.success(request, f"Attendance saved for {count} student(s) on {date}.")
