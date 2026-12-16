@@ -1,0 +1,74 @@
+{% extends 'accounts/base.html' %}
+{% block title %}My Borrowed Books{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h3>📖 My Library Activity</h3>
+    <a href="{% url 'library:catalog' %}" class="btn btn-outline-primary btn-sm">Browse Catalog</a>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <div class="card text-center shadow-sm">
+            <div class="card-body">
+                <h2 class="text-primary mb-0">{{ currently_holding }}</h2>
+                <small class="text-muted">Books Currently Held</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card text-center shadow-sm">
+            <div class="card-body">
+                <h2 class="text-success mb-0">{{ total_borrowed }}</h2>
+                <small class="text-muted">Total Books Borrowed</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card text-center shadow-sm">
+            <div class="card-body">
+                <h2 class="text-danger mb-0">Rs. {{ total_fines }}</h2>
+                <small class="text-muted">Total Fines Paid</small>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card shadow-sm">
+    <div class="card-header bg-white">
+        <h5 class="mb-0">Borrowing History</h5>
+    </div>
+    <div class="card-body p-0">
+        <table class="table mb-0">
+            <thead>
+                <tr>
+                    <th>Book</th>
+                    <th>Issue Date</th>
+                    <th>Due Date</th>
+                    <th>Status</th>
+                    <th>Fine</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for i in issues %}
+                <tr>
+                    <td>{{ i.book.title }}</td>
+                    <td>{{ i.issue_date }}</td>
+                    <td>{{ i.due_date }}</td>
+                    <td>
+                        <span class="badge {% if i.status == 'ISSUED' %}bg-warning text-dark{% else %}bg-success{% endif %}">
+                            {{ i.get_status_display }}
+                        </span>
+                    </td>
+                    <td>Rs. {{ i.fine_amount }}</td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="5" class="text-center py-4 text-muted">You haven't borrowed any books yet.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
