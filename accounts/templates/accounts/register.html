@@ -11,9 +11,8 @@
                     {% csrf_token %}
                     
                     {% for field in form %}
-                        <!-- Hide elective by default -->
                         <div class="mb-3" id="div_{{ field.id_for_label }}" 
-                             {% if field.name == 'elective_subject' %}style="display: none;"{% endif %}>
+                             {% if field.name in 'class_obj,elective_subject,child' %}style="display: none;"{% endif %}>
                             <label class="form-label">{{ field.label }}</label>
                             {{ field }}
                             {% if field.help_text %}<small class="text-muted d-block">{{ field.help_text }}</small>{% endif %}
@@ -32,41 +31,47 @@
 </div>
 
 <script>
-document.addEventListener('DOMContentLoaded', function() {
-    const roleField = document.getElementById('id_role');
-    const classField = document.getElementById('id_class_obj');
+document.addEventListener('DOMContentLoaded', function () {
+    const roleField   = document.getElementById('id_role');
+    const classField  = document.getElementById('id_class_obj');
     const electiveField = document.getElementById('id_elective_subject');
-    
-    const classDiv = document.getElementById('div_id_class_obj');
-    const electiveDiv = document.getElementById('div_id_elective_subject');
+    const childField  = document.getElementById('id_child');
 
-    function toggleFields() {
-        const isStudent = roleField.value === 'STUDENT';
+    const classDiv    = document.getElementById('div_id_class_obj');
+    const electiveDiv = document.getElementById('div_id_elective_subject');
+    const childDiv    = document.getElementById('div_id_child');
+
+    function updateVisibility() {
+        const role = roleField.value;
+
+        // Default: hide all conditional fields
+        classDiv.style.display = 'none';
+        electiveDiv.style.display = 'none';
+        childDiv.style.display = 'none';
         
-        // Show Class dropdown for students
-        classDiv.style.display = isStudent ? 'block' : 'none';
-        
-        if (isStudent) {
-            const selectedClassText = classField.options[classField.selectedIndex]?.text || "";
-            // Show elective if Class 9 or Class 10 is selected
-            if (selectedClassText.includes("9") || selectedClassText.includes("10")) {
+        classField.required = false;
+        electiveField.required = false;
+        childField.required = false;
+
+        if (role === 'STUDENT') {
+            classDiv.style.display = 'block';
+            classField.required = true;
+
+            // Show elective if Class 9/10
+            const cls = classField.options[classField.selectedIndex]?.text || '';
+            if (cls.includes('9') || cls.includes('10')) {
                 electiveDiv.style.display = 'block';
                 electiveField.required = true;
-            } else {
-                electiveDiv.style.display = 'none';
-                electiveField.required = false;
-                electiveField.value = '';
             }
-        } else {
-            electiveDiv.style.display = 'none';
-            classDiv.style.display = 'none';
-            electiveField.required = false;
+        } else if (role === 'PARENT') {
+            childDiv.style.display = 'block';
+            childField.required = true;
         }
     }
 
-    roleField.addEventListener('change', toggleFields);
-    classField.addEventListener('change', toggleFields);
-    toggleFields(); // Run on page load
+    roleField.addEventListener('change', updateVisibility);
+    classField.addEventListener('change', updateVisibility);
+    updateVisibility();
 });
 </script>
 {% endblock %}

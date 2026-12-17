@@ -1,0 +1,82 @@
+{% extends 'accounts/base.html' %}
+{% block title %}Parent Dashboard{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <h3 class="mb-0">Welcome, {{ parent.get_full_name }}</h3>
+        <small class="text-muted">Parent Portal</small>
+    </div>
+</div>
+
+{% if not child %}
+    <div class="alert alert-warning">
+        ⚠️ No child linked to your account. Please contact the Admin.
+    </div>
+{% else %}
+    <div class="alert alert-info d-flex justify-content-between align-items-center">
+        <div>
+            <strong>👨‍👩‍👧 Child:</strong> {{ student.user.get_full_name }}<br>
+            <small>Roll: {{ student.roll_number }} {% if student.section %}· {{ student.section }}{% endif %}</small>
+        </div>
+        <div>
+            {% if att_today %}
+                {% if att_today.status == 'P' %}
+                    <span class="badge bg-success">✅ Present Today</span>
+                {% elif att_today.status == 'A' %}
+                    <span class="badge bg-danger">❌ Absent Today</span>
+                {% else %}
+                    <span class="badge bg-warning text-dark">{{ att_today.get_status_display }}</span>
+                {% endif %}
+            {% else %}
+                <span class="badge bg-secondary">Not marked today</span>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="row g-3">
+        <div class="col-md-3">
+            <div class="card text-center shadow-sm">
+                <div class="card-body">
+                    <h2 class="text-primary">{{ att_pct }}%</h2>
+                    <small class="text-muted">Attendance</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card text-center shadow-sm">
+                <div class="card-body">
+                    <h2 class="text-success">{{ grade_count }}</h2>
+                    <small class="text-muted">Grades</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card text-center shadow-sm">
+                <div class="card-body">
+                    <h2 class="text-warning">{{ invoice_count }}</h2>
+                    <small class="text-muted">Unpaid Invoices</small>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card text-center shadow-sm">
+                <div class="card-body">
+                    <h2 class="text-info">{{ result_count }}</h2>
+                    <small class="text-muted">Published Results</small>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <hr>
+    <h6 class="text-muted">Quick links</h6>
+    <div class="d-flex flex-wrap gap-2">
+        <a class="btn btn-outline-primary btn-sm" href="{% url 'attendance:my_attendance' %}">📋 Attendance</a>
+        <a class="btn btn-outline-success btn-sm" href="{% url 'students:grades' %}">📊 Grades</a>
+        <a class="btn btn-outline-warning btn-sm" href="{% url 'students:homework_list' %}">📝 Homework</a>
+        <a class="btn btn-outline-info btn-sm" href="{% url 'fees:student_invoices' %}">💳 Fees</a>
+        <a class="btn btn-outline-dark btn-sm" href="{% url 'notices:notice_list' %}">📢 Notices</a>
+    </div>
+{% endif %}
+{% endblock %}

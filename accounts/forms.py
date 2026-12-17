@@ -3,6 +3,7 @@ from django.contrib.auth.forms import AuthenticationForm, PasswordChangeForm
 from .models import User, Profile
 from academics.models import Class, Subject
 
+
 class LoginForm(AuthenticationForm):
     username = forms.EmailField(
         label='Email',
@@ -12,25 +13,34 @@ class LoginForm(AuthenticationForm):
         widget=forms.PasswordInput(attrs={'class': 'form-control', 'placeholder': '••••••••'})
     )
 
+
 class RegisterForm(forms.ModelForm):
     password1 = forms.CharField(label='Password', widget=forms.PasswordInput(attrs={'class': 'form-control'}))
     password2 = forms.CharField(label='Confirm Password', widget=forms.PasswordInput(attrs={'class': 'form-control'}))
-    
+
+    # For students
     class_obj = forms.ModelChoiceField(
         queryset=Class.objects.all().order_by('order', 'name'),
-        required=False, 
+        required=False,
         widget=forms.Select(attrs={'class': 'form-select', 'id': 'id_class_obj'}),
-        label="Select Class",
+        label="Select Class (Students Only)",
         empty_label="— Select a Class —"
     )
-
-    # NEW: Elective Subject for Class 9 & 10
     elective_subject = forms.ModelChoiceField(
-        queryset=Subject.objects.filter(code__in=['OMATH01', 'ECO01']), # Only Optional Math and Economics
+        queryset=Subject.objects.filter(code__in=['OMATH01', 'ECO01']),
         required=False,
         widget=forms.Select(attrs={'class': 'form-select', 'id': 'id_elective_subject'}),
         label="Elective Subject (Class 9 & 10 Only)",
         empty_label="— Select an Elective —"
+    )
+
+    # 🚨 NEW: For parents — select their child (from existing students)
+    child = forms.ModelChoiceField(
+        queryset=User.objects.filter(role='STUDENT', is_active=True).order_by('first_name'),
+        required=False,
+        widget=forms.Select(attrs={'class': 'form-select', 'id': 'id_child'}),
+        label="Select Your Child (Parents Only)",
+        empty_label="— Select Your Child —"
     )
 
     class Meta:
@@ -44,19 +54,29 @@ class RegisterForm(forms.ModelForm):
             'role':       forms.Select(attrs={'class': 'form-select', 'id': 'id_role'}),
         }
 
+    def clean_email(self):
+        email = self.cleaned_data.get('email')
+        if User.objects.filter(email__iexact=email).exists():
+            raise forms.ValidationError("❌ An account with this email already exists.")
+        return email
+
     def clean(self):
-        cleaned_data = super().clean()
-        role = cleaned_data.get('role')
-        class_obj = cleaned_data.get('class_obj')
-        elective = cleaned_data.get('elective_subject')
+        cleaned = super().clean()
+        role = cleaned.get('role')
+        class_obj = cleaned.get('class_obj')
+        elective = cleaned.get('elective_subject')
+        child = cleaned.get('child')
 
         if role == 'STUDENT':
             if not class_obj:
                 self.add_error('class_obj', "Please select a class.")
             elif class_obj.order >= 9 and not elective:
                 self.add_error('elective_subject', "You must choose an elective for Class 9 or 10.")
-        
-        return cleaned_data
+        elif role == 'PARENT':
+            if not child:
+                self.add_error('child', "Please select your child.")
+
+        return cleaned
 
     def clean_password2(self):
         p1 = self.cleaned_data.get('password1')
@@ -68,14 +88,13 @@ class RegisterForm(forms.ModelForm):
     def save(self, commit=True):
         user = super().save(commit=False)
         user.set_password(self.cleaned_data['password1'])
-        
-        # Store selected data temporarily to pass to signals
-        user._selected_class = self.cleaned_data.get('class_obj') 
+        user._selected_class = self.cleaned_data.get('class_obj')
         user._selected_elective = self.cleaned_data.get('elective_subject')
-        
+        user._selected_child = self.cleaned_data.get('child')  # 🚨 pass to signal
         if commit:
             user.save()
         return user
+
 
 class ProfileForm(forms.ModelForm):
     class Meta:
@@ -87,6 +106,7 @@ class ProfileForm(forms.ModelForm):
             'dob':     forms.DateInput(attrs={'class': 'form-control', 'type': 'date'}),
             'gender':  forms.Select(attrs={'class': 'form-select'}),
         }
+
 
 class UserForm(forms.ModelForm):
     class Meta:

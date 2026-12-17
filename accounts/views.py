@@ -411,3 +411,65 @@ def parent_child_homework(request, student_id):
     return render(request, 'accounts/parent_child_homework.html', {
         'student': student, 'homework': homework,
     })
+
+
+@login_required
+def dashboard(request):
+    user = request.user
+
+    if user.role == 'TEACHER' and hasattr(user, 'teacher'):
+        return _teacher_dashboard(request)
+    if user.role == 'STUDENT' and hasattr(user, 'student_profile'):
+        return _student_dashboard(request)
+    if user.role == 'PARENT':
+        return _parent_dashboard(request)
+    if user.is_superuser or user.role in ('SUPER_ADMIN', 'ADMIN', 'PRINCIPAL'):
+        return _admin_dashboard(request)
+
+    return render(request, 'dashboards/fallback.html', {'user': user})
+
+
+def _parent_dashboard(request):
+    """Parent sees their child's data."""
+    from students.models import Student
+    from attendance.models import StudentAttendance
+    from exams.models import Result
+    from fees.models import Invoice
+    from teachers.models import Homework, Grade
+    from academics.models import ClassSubject
+    from django.db.models import Avg
+    from django.utils import timezone
+
+    user = request.user
+    profile = user.profile
+    child = profile.child  # 🔗 the linked student
+
+    context = {
+        'parent': user,
+        'child': child,
+    }
+
+    if child and hasattr(child, 'student_profile'):
+        student_profile = child.student_profile
+        today = timezone.localdate()
+
+        context['student'] = student_profile
+        context['today'] = today
+
+        # Attendance
+        att = StudentAttendance.objects.filter(student=child)
+        total_att = att.count()
+        present = att.filter(status='P').count()
+        context['att_pct'] = round((present / total_att * 100), 1) if total_att else 0
+        context['att_today'] = att.filter(date=today).first()
+
+        # Grades, fees, results
+        context['grade_count'] = Grade.objects.filter(student=child).count()
+        context['invoice_count'] = Invoice.objects.filter(student=child, status='UNPAID').count()
+
+        published_results = Result.objects.filter(student=child, is_published=True)
+        context['result_count'] = published_results.count()
+        context['avg_pct'] = round(published_results.aggregate(avg=Avg('percentage'))['avg'] or 0, 1)
+        context['published_results'] = published_results[:3]
+
+    return render(request, 'dashboards/parent.html', context)

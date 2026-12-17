@@ -1,21 +1,22 @@
 from django.contrib import admin
-
-# Register your models here.
-from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
-from .models import User, Profile, ParentProfile
+from .models import User, Profile
+
 
 class ProfileInline(admin.StackedInline):
     model = Profile
+    fk_name = 'user'          # 👈 FIXED: Tells Django which FK to use
     can_delete = False
+    verbose_name_plural = 'Profile'
+
 
 @admin.register(User)
 class UserAdmin(BaseUserAdmin):
-    inlines      = [ProfileInline]
+    inlines = [ProfileInline]
     list_display = ('email', 'first_name', 'last_name', 'role', 'is_active')
-    list_filter  = ('role', 'is_active', 'is_staff')
+    list_filter = ('role', 'is_active', 'is_staff')
     search_fields = ('email', 'first_name', 'last_name')
-    ordering      = ('-date_joined',)
+    ordering = ('-date_joined',)
 
     fieldsets = (
         (None, {'fields': ('email', 'password')}),
@@ -33,12 +34,6 @@ class UserAdmin(BaseUserAdmin):
 
 @admin.register(Profile)
 class ProfileAdmin(admin.ModelAdmin):
-    list_display = ('user', 'gender', 'dob', 'created_at')
+    list_display = ('user', 'gender', 'dob', 'child', 'created_at')
     search_fields = ('user__email', 'user__first_name')
-
-
-@admin.register(ParentProfile)
-class ParentProfileAdmin(admin.ModelAdmin):
-    list_display = ('user', 'relation', 'created_at')
-    filter_horizontal = ('children',)
-    search_fields = ('user__email', 'user__first_name', 'user__last_name')
+    list_filter = ('gender',)
