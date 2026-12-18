@@ -1,0 +1,50 @@
+{% extends 'accounts/base.html' %}
+{% block title %}Timetable Entries{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h3>📅 Timetable Entries</h3>
+    <div class="d-flex gap-2">
+        <a href="{% url 'timetable:auto_generate' %}" class="btn btn-success btn-sm fw-bold"
+           onclick="return confirm('This will DELETE all entries for the current year and auto-generate a new timetable. Continue?');">
+            ✨ Auto-Generate
+        </a>
+        <a href="{% url 'timetable:period_add' %}" class="btn btn-primary btn-sm">+ Schedule Period</a>
+    </div>
+</div>
+
+<table class="table bg-white shadow-sm">
+    <thead class="table-light">
+        <tr>
+            <th>Class</th>
+            <th>Section</th>
+            <th>Day</th>
+            <th>Period</th>
+            <th>Subject</th>
+            <th>Teacher</th>
+            <th>Action</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for e in entries %}
+        <tr>
+            <td>{{ e.class_obj.name }}</td>
+            <td>{{ e.section.name }}</td>
+            <td>{{ e.get_day_display }}</td>
+            <td>{{ e.period.name }}</td>
+            <td>{{ e.subject.name }}</td>
+            <td>{{ e.teacher.user.get_full_name|default:"—" }}</td>
+            <td>
+                <a href="{% url 'timetable:entry_delete' e.pk %}" class="btn btn-sm btn-outline-danger">Delete</a>
+            </td>
+        </tr>
+        {% empty %}
+        <tr>
+            <td colspan="7" class="text-center text-muted py-4">
+                No entries yet. Click "+ Schedule Period" to create a class, or use "Auto-Generate".
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endblock %}

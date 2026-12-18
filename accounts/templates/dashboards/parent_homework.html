@@ -1,0 +1,28 @@
+{% extends 'accounts/base.html' %}
+{% block title %}Child Homework{% endblock %}
+{% block content %}
+<h3>📝 {{ child.get_full_name }}'s Homework</h3>
+<table class="table table-striped bg-white shadow-sm mt-3">
+    <thead><tr><th>Title</th><th>Subject</th><th>Assigned</th><th>Due</th><th>Status</th></tr></thead>
+    <tbody>
+        {% for h in homeworks %}
+        <tr>
+            <td>{{ h.title }}</td>
+            <td>{{ h.class_subject.subject.name }}</td>
+            <td>{{ h.assigned_on }}</td>
+            <td>{{ h.due_date }}</td>
+            <td>
+                {% if h.due_date < today %}
+                    <span class="badge bg-danger">Overdue</span>
+                {% else %}
+                    <span class="badge bg-success">Open</span>
+                {% endif %}
+            </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="5" class="text-center text-muted">No homework.</td></tr>
+        {% endfor %}
+    </tbody>
+</table>
+<a href="{% url 'accounts:parent_dashboard' %}" class="btn btn-secondary">Back</a>
+{% endblock %}

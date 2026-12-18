@@ -1,34 +1,32 @@
 from django import forms
-from .models import Period, TimetableEntry
+from .models import Period
+from academics.models import Class, Section, Subject, AcademicYear
+from teachers.models import Teacher
+
 
 class PeriodForm(forms.ModelForm):
     class Meta:
         model = Period
-        fields = ['name', 'start_time', 'end_time', 'order']
+        fields = [
+            'name', 'start_time', 'end_time', 'order',
+            'class_obj', 'section', 'subject', 'teacher', 'day', 'academic_year'
+        ]
         widgets = {
-            'name': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'e.g. Period 1'}),
+            'name':       forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'e.g. Period 1'}),
             'start_time': forms.TimeInput(attrs={'class': 'form-control', 'type': 'time'}),
-            'end_time': forms.TimeInput(attrs={'class': 'form-control', 'type': 'time'}),
-            'order': forms.NumberInput(attrs={'class': 'form-control'}),
+            'end_time':   forms.TimeInput(attrs={'class': 'form-control', 'type': 'time'}),
+            'order':      forms.NumberInput(attrs={'class': 'form-control'}),
+            'class_obj':  forms.Select(attrs={'class': 'form-select'}),
+            'section':    forms.Select(attrs={'class': 'form-select'}),
+            'subject':    forms.Select(attrs={'class': 'form-select'}),
+            'teacher':    forms.Select(attrs={'class': 'form-select'}),
+            'day':        forms.Select(attrs={'class': 'form-select'}),
+            'academic_year': forms.Select(attrs={'class': 'form-select'}),
         }
 
-class TimetableEntryForm(forms.ModelForm):
-    class Meta:
-        model = TimetableEntry
-        fields = ['academic_year', 'class_obj', 'section', 'day', 'period', 'subject', 'teacher']
-        widgets = {
-            'academic_year': forms.Select(attrs={'class': 'form-select'}),
-            'class_obj': forms.Select(attrs={'class': 'form-select'}),
-            'section': forms.Select(attrs={'class': 'form-select'}),
-            'day': forms.Select(attrs={'class': 'form-select'}),
-            'period': forms.Select(attrs={'class': 'form-select'}),
-            'subject': forms.Select(attrs={'class': 'form-select'}),
-            'teacher': forms.Select(attrs={'class': 'form-select'}),
-        }
- 
-    def clean(self):
-        cleaned_data = super().clean()
-        # This triggers the model's clean() method to check for teacher conflicts
-        if hasattr(self.instance, 'clean'):
-            self.instance.clean()
-        return cleaned_data
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Default to current academic year
+        current_year = AcademicYear.objects.filter(is_current=True).first()
+        if current_year:
+            self.fields['academic_year'].initial = current_year

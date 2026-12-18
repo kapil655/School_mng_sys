@@ -1,0 +1,31 @@
+{% extends 'accounts/base.html' %}
+{% block title %}Child Attendance{% endblock %}
+{% block content %}
+<h3>📋 {{ child.get_full_name }}'s Attendance</h3>
+<div class="row g-3 my-3">
+    <div class="col-md-4"><div class="card text-center shadow-sm"><div class="card-body">
+        <h2 class="text-primary">{{ att_pct }}%</h2><small>Overall Attendance</small>
+    </div></div></div>
+    <div class="col-md-4"><div class="card text-center shadow-sm"><div class="card-body">
+        <h2 class="text-success">{{ present }}</h2><small>Present Days</small>
+    </div></div></div>
+    <div class="col-md-4"><div class="card text-center shadow-sm"><div class="card-body">
+        <h2 class="text-info">{{ total }}</h2><small>Total Days</small>
+    </div></div></div>
+</div>
+<table class="table table-striped bg-white shadow-sm">
+    <thead><tr><th>Date</th><th>Status</th><th>Remarks</th></tr></thead>
+    <tbody>
+        {% for r in records %}
+        <tr>
+            <td>{{ r.date }}</td>
+            <td><span class="badge {% if r.status == 'P' %}bg-success{% elif r.status == 'A' %}bg-danger{% else %}bg-warning{% endif %}">{{ r.get_status_display }}</span></td>
+            <td>{{ r.remarks|default:"—" }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="3" class="text-center text-muted">No records.</td></tr>
+        {% endfor %}
+    </tbody>
+</table>
+<a href="{% url 'accounts:parent_dashboard' %}" class="btn btn-secondary">Back</a>
+{% endblock %}

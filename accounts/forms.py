@@ -15,8 +15,14 @@ class LoginForm(AuthenticationForm):
 
 
 class RegisterForm(forms.ModelForm):
-    password1 = forms.CharField(label='Password', widget=forms.PasswordInput(attrs={'class': 'form-control'}))
-    password2 = forms.CharField(label='Confirm Password', widget=forms.PasswordInput(attrs={'class': 'form-control'}))
+    password1 = forms.CharField(
+        label='Password',
+        widget=forms.PasswordInput(attrs={'class': 'form-control'})
+    )
+    password2 = forms.CharField(
+        label='Confirm Password',
+        widget=forms.PasswordInput(attrs={'class': 'form-control'})
+    )
 
     # For students
     class_obj = forms.ModelChoiceField(
@@ -34,7 +40,7 @@ class RegisterForm(forms.ModelForm):
         empty_label="— Select an Elective —"
     )
 
-    # 🚨 NEW: For parents — select their child (from existing students)
+    # For parents — select their child
     child = forms.ModelChoiceField(
         queryset=User.objects.filter(role='STUDENT', is_active=True).order_by('first_name'),
         required=False,
@@ -54,9 +60,23 @@ class RegisterForm(forms.ModelForm):
             'role':       forms.Select(attrs={'class': 'form-select', 'id': 'id_role'}),
         }
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+
+        # 🚨 If any admin already exists, remove Admin options from the dropdown
+        admin_exists = (
+            User.objects.filter(role__in=['SUPER_ADMIN', 'ADMIN']).exists()
+            or User.objects.filter(is_superuser=True).exists()
+        )
+        if admin_exists:
+            self.fields['role'].choices = [
+                (value, label) for value, label in User.Role.choices
+                if value not in ('SUPER_ADMIN', 'ADMIN')
+            ]
+
     def clean_email(self):
         email = self.cleaned_data.get('email')
-        if User.objects.filter(email__iexact=email).exists():
+        if email and User.objects.filter(email__iexact=email).exists():
             raise forms.ValidationError("❌ An account with this email already exists.")
         return email
 
@@ -67,11 +87,23 @@ class RegisterForm(forms.ModelForm):
         elective = cleaned.get('elective_subject')
         child = cleaned.get('child')
 
+        # Server-side block: no second admin
+        if role in ('SUPER_ADMIN', 'ADMIN'):
+            admin_exists = (
+                User.objects.filter(role__in=['SUPER_ADMIN', 'ADMIN']).exists()
+                or User.objects.filter(is_superuser=True).exists()
+            )
+            if admin_exists:
+                raise forms.ValidationError(
+                    "An admin already exists. You cannot register another admin."
+                )
+
         if role == 'STUDENT':
             if not class_obj:
                 self.add_error('class_obj', "Please select a class.")
             elif class_obj.order >= 9 and not elective:
                 self.add_error('elective_subject', "You must choose an elective for Class 9 or 10.")
+
         elif role == 'PARENT':
             if not child:
                 self.add_error('child', "Please select your child.")
@@ -90,7 +122,7 @@ class RegisterForm(forms.ModelForm):
         user.set_password(self.cleaned_data['password1'])
         user._selected_class = self.cleaned_data.get('class_obj')
         user._selected_elective = self.cleaned_data.get('elective_subject')
-        user._selected_child = self.cleaned_data.get('child')  # 🚨 pass to signal
+        user._selected_child = self.cleaned_data.get('child')  # pass to signal
         if commit:
             user.save()
         return user

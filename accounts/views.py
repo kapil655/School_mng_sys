@@ -7,10 +7,17 @@ from django.core.exceptions import PermissionDenied
 from django.views.decorators.http import require_http_methods
 from django.utils import timezone
 from django.db.models import Count, Q, Avg
+from django.shortcuts import render, redirect, get_object_or_404
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.utils import timezone
+from .models import User, Profile
+
 
 from .models import User, Profile
 from .forms import LoginForm, RegisterForm, ProfileForm, UserForm
 from .decorators import role_required
+
 
 # ============================================================
 # AUTH VIEWS
@@ -19,14 +26,12 @@ from .decorators import role_required
 def login_view(request):
     if request.user.is_authenticated:
         return redirect('accounts:dashboard')
-        
     form = LoginForm(request, data=request.POST or None)
     if request.method == 'POST' and form.is_valid():
         user = form.get_user()
         login(request, user)
         messages.success(request, f"Welcome back, {user.first_name or user.email}!")
         return redirect(request.GET.get('next') or 'accounts:dashboard')
-        
     return render(request, 'accounts/login.html', {'form': form})
 
 
@@ -41,13 +46,11 @@ def logout_view(request):
 def register_view(request):
     if request.user.is_authenticated:
         return redirect('accounts:dashboard')
-        
     form = RegisterForm(request.POST or None)
     if request.method == 'POST' and form.is_valid():
         user = form.save()
         messages.success(request, "Account created successfully! Please log in.")
         return redirect('accounts:login')
-        
     return render(request, 'accounts/register.html', {'form': form})
 
 
@@ -56,37 +59,25 @@ def register_view(request):
 # ============================================================
 @login_required
 def dashboard(request):
-    """
-    Single entry point that routes to role-specific dashboard.
-    """
     user = request.user
 
-    # 1. TEACHER
     if user.role == 'TEACHER' and hasattr(user, 'teacher'):
         return _teacher_dashboard(request)
-        
-    # 2. STUDENT
     if user.role == 'STUDENT' and hasattr(user, 'student_profile'):
         return _student_dashboard(request)
-
-    # 3. PARENT
     if user.role == 'PARENT':
-        return parent_dashboard(request)
-        
-    # 4. ADMIN
+        return _parent_dashboard(request)
     if user.is_superuser or user.role in ('SUPER_ADMIN', 'ADMIN', 'PRINCIPAL'):
         return _admin_dashboard(request)
 
-    # 5. FALLBACK
     return render(request, 'dashboards/fallback.html', {'user': user})
 
 
 # ============================================================
-# ADMIN DASHBOARD LOGIC
+# ADMIN DASHBOARD
 # ============================================================
 def _admin_dashboard(request):
     from teachers.models import Teacher, ExamMarkSubmission
-    from students.models import Student
     from attendance.models import StudentAttendance, TeacherAttendance
     from academics.models import AcademicYear, Class, Section, Subject
     from exams.models import Result
@@ -100,23 +91,17 @@ def _admin_dashboard(request):
     total_sections = Section.objects.count()
     total_subjects = Subject.objects.count()
 
+    # Parents
+    total_parents = User.objects.filter(role='PARENT', is_active=True).count()
+    parent_list = Profile.objects.filter(
+        user__role='PARENT'
+    ).select_related('user', 'child').order_by('user__first_name')
+
     pending_submissions = ExamMarkSubmission.objects.filter(status='SUBMITTED').count()
     total_published_results = Result.objects.filter(is_published=True).count()
 
     today_student_att = StudentAttendance.objects.filter(date=today)
     today_teacher_att = TeacherAttendance.objects.filter(date=today)
-    
-    student_present_today = today_student_att.filter(status='P').count()
-    student_absent_today = today_student_att.filter(status='A').count()
-    teacher_present_today = today_teacher_att.filter(status='P').count()
-    teacher_absent_today = today_teacher_att.filter(status='A').count()
-
-    recent_submissions = ExamMarkSubmission.objects.filter(
-        status='SUBMITTED'
-    ).select_related(
-        'class_subject__subject', 'class_subject__class_obj',
-        'academic_year', 'teacher__user'
-    ).order_by('-submitted_at')[:5]
 
     context = {
         'total_students': total_students,
@@ -124,21 +109,28 @@ def _admin_dashboard(request):
         'total_classes': total_classes,
         'total_sections': total_sections,
         'total_subjects': total_subjects,
+        'total_parents': total_parents,
+        'parent_list': parent_list,
         'current_year': current_year,
         'pending_submissions': pending_submissions,
         'total_published_results': total_published_results,
-        'recent_submissions': recent_submissions,
+        'recent_submissions': ExamMarkSubmission.objects.filter(
+            status='SUBMITTED'
+        ).select_related(
+            'class_subject__subject', 'class_subject__class_obj',
+            'academic_year', 'teacher__user'
+        ).order_by('-submitted_at')[:5],
         'today': today,
-        'student_present_today': student_present_today,
-        'student_absent_today': student_absent_today,
-        'teacher_present_today': teacher_present_today,
-        'teacher_absent_today': teacher_absent_today,
+        'student_present_today': today_student_att.filter(status='P').count(),
+        'student_absent_today': today_student_att.filter(status='A').count(),
+        'teacher_present_today': today_teacher_att.filter(status='P').count(),
+        'teacher_absent_today': today_teacher_att.filter(status='A').count(),
     }
     return render(request, 'dashboards/admin.html', context)
 
 
 # ============================================================
-# TEACHER DASHBOARD LOGIC
+# TEACHER DASHBOARD
 # ============================================================
 def _teacher_dashboard(request):
     from teachers.models import (Teacher, Grade, Feedback, Homework,
@@ -158,53 +150,35 @@ def _teacher_dashboard(request):
         student_profile__section__class_obj__in=my_class_subjects.values('class_obj'),
     ).distinct().count()
 
-    self_attendance_today = TeacherAttendance.objects.filter(
-        teacher=teacher, date=today
-    ).first()
-
-    my_pending_submissions = ExamMarkSubmission.objects.filter(
-        teacher=teacher, status='DRAFT'
-    ).count()
-    my_rejected_submissions = ExamMarkSubmission.objects.filter(
-        teacher=teacher, status='REJECTED'
-    ).count()
-    my_approved_submissions = ExamMarkSubmission.objects.filter(
-        teacher=teacher, status='APPROVED'
-    ).count()
-
-    my_homework_count = Homework.objects.filter(teacher=teacher, is_active=True).count()
-    my_test_count = Test.objects.filter(teacher=teacher).count()
-    my_grades_count = Grade.objects.filter(created_by=teacher).count()
-    my_feedback_count = Feedback.objects.filter(teacher=teacher).count()
-
-    today_student_marked = StudentAttendance.objects.filter(
-        marked_by=teacher, date=today
-    ).count()
-
     context = {
         'teacher': teacher,
         'today': today,
-        'self_attendance_today': self_attendance_today,
+        'self_attendance_today': TeacherAttendance.objects.filter(
+            teacher=teacher, date=today).first(),
         'my_class_subjects': my_class_subjects,
         'my_students_count': my_students_count,
-        'my_pending_submissions': my_pending_submissions,
-        'my_rejected_submissions': my_rejected_submissions,
-        'my_approved_submissions': my_approved_submissions,
-        'my_homework_count': my_homework_count,
-        'my_test_count': my_test_count,
-        'my_grades_count': my_grades_count,
-        'my_feedback_count': my_feedback_count,
-        'today_student_marked': today_student_marked,
+        'my_pending_submissions': ExamMarkSubmission.objects.filter(
+            teacher=teacher, status='DRAFT').count(),
+        'my_rejected_submissions': ExamMarkSubmission.objects.filter(
+            teacher=teacher, status='REJECTED').count(),
+        'my_approved_submissions': ExamMarkSubmission.objects.filter(
+            teacher=teacher, status='APPROVED').count(),
+        'my_homework_count': Homework.objects.filter(
+            teacher=teacher, is_active=True).count(),
+        'my_test_count': Test.objects.filter(teacher=teacher).count(),
+        'my_grades_count': Grade.objects.filter(created_by=teacher).count(),
+        'my_feedback_count': Feedback.objects.filter(teacher=teacher).count(),
+        'today_student_marked': StudentAttendance.objects.filter(
+            marked_by=teacher, date=today).count(),
     }
     return render(request, 'dashboards/teacher.html', context)
 
 
 # ============================================================
-# STUDENT DASHBOARD LOGIC
+# STUDENT DASHBOARD
 # ============================================================
 def _student_dashboard(request):
-    from teachers.models import (Grade, Feedback, Homework, Test,
-                                 TestMark, ExamMark)
+    from teachers.models import (Grade, Feedback, Homework, Test, TestMark)
     from attendance.models import StudentAttendance
     from exams.models import Result
     from academics.models import ClassSubject
@@ -213,7 +187,6 @@ def _student_dashboard(request):
     student = user.student_profile
     today = timezone.localdate()
 
-    # subjects for student's class
     if student.section and student.academic_year:
         class_subjects = ClassSubject.objects.filter(
             class_obj=student.section.class_obj,
@@ -222,36 +195,16 @@ def _student_dashboard(request):
     else:
         class_subjects = ClassSubject.objects.none()
 
-    # attendance
     att_qs = StudentAttendance.objects.filter(student=user)
     att_total = att_qs.count()
     att_present = att_qs.filter(status='P').count()
     att_pct = round(att_present / att_total * 100, 1) if att_total else 0
-    att_today = att_qs.filter(date=today).first()
 
-    # grades, feedback, homework
-    grade_count = Grade.objects.filter(student=user).count()
-    feedback_count = Feedback.objects.filter(student=user).count()
-    active_homework = Homework.objects.filter(
-        class_subject__in=class_subjects, is_active=True
-    ).count()
-
-    # tests and marks
-    test_count = Test.objects.filter(class_subject__in=class_subjects).count()
-    test_mark_count = TestMark.objects.filter(student=user).count()
-
-    # exam results (published only)
     published_results = Result.objects.filter(
         student=user, is_published=True
     ).select_related(
         'submission__class_subject__subject', 'academic_year'
     ).order_by('-created_at')
-    result_count = published_results.count()
-    avg_pct = published_results.aggregate(avg=Avg('percentage'))['avg'] or 0
-
-    recent_homework = Homework.objects.filter(
-        class_subject__in=class_subjects, is_active=True
-    ).select_related('class_subject__subject').order_by('-assigned_on')[:3]
 
     context = {
         'student': student,
@@ -259,18 +212,305 @@ def _student_dashboard(request):
         'att_pct': att_pct,
         'att_total': att_total,
         'att_present': att_present,
-        'att_today': att_today,
-        'grade_count': grade_count,
-        'feedback_count': feedback_count,
-        'active_homework': active_homework,
-        'test_count': test_count,
-        'test_mark_count': test_mark_count,
-        'result_count': result_count,
-        'avg_pct': round(avg_pct, 1),
-        'recent_homework': recent_homework,
+        'att_today': att_qs.filter(date=today).first(),
+        'grade_count': Grade.objects.filter(student=user).count(),
+        'feedback_count': Feedback.objects.filter(student=user).count(),
+        'homework_count': Homework.objects.filter(
+            class_subject__in=class_subjects, is_active=True).count(),
+        'active_homework': Homework.objects.filter(
+            class_subject__in=class_subjects, is_active=True).count(),
+        'test_count': Test.objects.filter(class_subject__in=class_subjects).count(),
+        'test_mark_count': TestMark.objects.filter(student=user).count(),
+        'result_count': published_results.count(),
+        'avg_pct': round(published_results.aggregate(avg=Avg('percentage'))['avg'] or 0, 1),
+        'recent_homework': Homework.objects.filter(
+            class_subject__in=class_subjects, is_active=True
+        ).select_related('class_subject__subject').order_by('-assigned_on')[:3],
         'published_results': published_results[:5],
+        'library_books': 0,
     }
     return render(request, 'dashboards/student.html', context)
+
+
+# ============================================================
+# PARENT DASHBOARD + VIEWS
+# ============================================================
+@login_required
+def parent_dashboard(request):
+    """Parent portal: shows child's attendance, results, fees, timetable, teacher, homework."""
+    from attendance.models import StudentAttendance
+    from exams.models import Result
+    from fees.models import Invoice
+    from teachers.models import Homework, Grade
+    from notices.models import Notice
+    from academics.models import ClassSubject, AcademicYear
+
+    profile, _ = Profile.objects.get_or_create(user=request.user)
+    child = profile.child
+
+    if not child:
+        return render(request, 'dashboards/parent.html', {
+            'parent': request.user,
+            'error': "No child linked to your account. Please contact Admin.",
+        })
+
+    student_profile = getattr(child, 'student_profile', None)
+    section = student_profile.section if student_profile else None
+    class_obj = section.class_obj if section else None
+    current_year = AcademicYear.objects.filter(is_current=True).first()
+
+    # Attendance
+    att_records = StudentAttendance.objects.filter(student=child).order_by('-date')
+    att_total = att_records.count()
+    att_present = att_records.filter(status='P').count()
+    att_pct = round((att_present / att_total * 100) if att_total else 0, 1)
+
+    # Grades
+    grades = Grade.objects.filter(student=child).select_related(
+        'class_subject__subject', 'class_subject__class_obj', 'created_by__user'
+    ).order_by('-created_at')
+
+    # Invoices
+    invoices = Invoice.objects.filter(student=child).select_related(
+        'fee_structure__category', 'fee_structure__class_obj'
+    ).order_by('-created_at')
+    unpaid_count = invoices.exclude(status='PAID').count()
+
+    # Results
+    results = Result.objects.filter(
+        student=child, is_published=True
+    ).select_related(
+        'submission__class_subject__subject', 'submission__academic_year'
+    ).order_by('-created_at')
+
+    # Class Teacher — 🚨 FIXED: prefetch_related instead of select_related
+    class_teacher = None
+    if class_obj and current_year:
+        cs = ClassSubject.objects.filter(
+            class_obj=class_obj, academic_year=current_year
+        ).prefetch_related('teachers__user').first()
+        if cs:
+            class_teacher = cs.teachers.first()
+
+    # Homework
+    class_subjects = ClassSubject.objects.filter(
+        class_obj=class_obj, academic_year=current_year
+    ).select_related('subject') if class_obj else ClassSubject.objects.none()
+    homeworks = Homework.objects.filter(
+        class_subject__in=class_subjects, is_active=True
+    ).select_related('class_subject__subject').order_by('-assigned_on')
+
+    # Subject-wise grades
+    subject_grades = {}
+    for g in grades:
+        subj = g.class_subject.subject.name
+        subject_grades.setdefault(subj, []).append(g)
+
+    # Notices
+    notices = Notice.objects.filter(
+        is_active=True, audience__in=['ALL', 'PARENTS']
+    ).order_by('-date_posted')[:5]
+
+    return render(request, 'dashboards/parent.html', {
+        'parent': request.user,
+        'child': child,
+        'student_profile': student_profile,
+        'section': section,
+        'class_obj': class_obj,
+        'class_teacher': class_teacher,
+        'att_pct': att_pct,
+        'att_total': att_total,
+        'att_present': att_present,
+        'att_records': att_records[:20],
+        'grades': grades,
+        'grade_count': grades.count(),
+        'subject_grades': subject_grades,
+        'invoices': invoices,
+        'unpaid_count': unpaid_count,
+        'results': results,
+        'result_count': results.count(),
+        'homeworks': homeworks,
+        'today': timezone.localdate(),
+        'notices': notices,
+    })
+
+
+def _parent_dashboard(request):
+    """Alias used by `dashboard()` router — delegates to parent_dashboard."""
+    return parent_dashboard(request)
+
+
+@login_required
+def parent_attendance(request):
+    from attendance.models import StudentAttendance
+    profile, _ = Profile.objects.get_or_create(user=request.user)
+    child = profile.child
+    if not child:
+        messages.error(request, "No child linked.")
+        return redirect('accounts:parent_dashboard')
+    records = StudentAttendance.objects.filter(student=child).order_by('-date')
+    total = records.count()
+    present = records.filter(status='P').count()
+    pct = round((present / total * 100) if total else 0, 1)
+    return render(request, 'dashboards/parent_attendance.html', {
+        'parent': request.user, 'child': child,
+        'records': records, 'total': total, 'present': present, 'pct': pct,
+    })
+
+
+@login_required
+def parent_grades(request):
+    from teachers.models import Grade
+    profile, _ = Profile.objects.get_or_create(user=request.user)
+    child = profile.child
+    if not child:
+        messages.error(request, "No child linked.")
+        return redirect('accounts:parent_dashboard')
+    grades = Grade.objects.filter(student=child).select_related(
+        'class_subject__subject', 'class_subject__class_obj', 'created_by__user'
+    ).order_by('-created_at')
+    subject_grades = {}
+    for g in grades:
+        subj = g.class_subject.subject.name
+        subject_grades.setdefault(subj, []).append(g)
+    return render(request, 'dashboards/parent_grades.html', {
+        'parent': request.user, 'child': child,
+        'grades': grades, 'subject_grades': subject_grades,
+    })
+
+
+@login_required
+def parent_results(request):
+    from exams.models import Result
+    profile, _ = Profile.objects.get_or_create(user=request.user)
+    child = profile.child
+    if not child:
+        messages.error(request, "No child linked.")
+        return redirect('accounts:parent_dashboard')
+    results = Result.objects.filter(
+        student=child, is_published=True
+    ).select_related('submission__class_subject__subject', 'submission__academic_year')
+    return render(request, 'dashboards/parent_results.html', {
+        'parent': request.user, 'child': child, 'results': results,
+    })
+
+
+@login_required
+def parent_fees(request):
+    from fees.models import Invoice
+    profile, _ = Profile.objects.get_or_create(user=request.user)
+    child = profile.child
+    if not child:
+        messages.error(request, "No child linked.")
+        return redirect('accounts:parent_dashboard')
+    invoices = Invoice.objects.filter(student=child).select_related(
+        'fee_structure__category', 'fee_structure__class_obj'
+    ).order_by('-created_at')
+    return render(request, 'dashboards/parent_fees.html', {
+        'parent': request.user, 'child': child, 'invoices': invoices,
+    })
+
+
+@login_required
+def parent_pay_invoice(request, invoice_id):
+    """Parent pays full, partial, or custom amount on an invoice."""
+    from fees.models import Invoice, Payment
+    from decimal import Decimal, InvalidOperation
+    from django.db import transaction
+
+    profile, _ = Profile.objects.get_or_create(user=request.user)
+    child = profile.child
+    if not child:
+        messages.error(request, "No child linked.")
+        return redirect('accounts:parent_dashboard')
+
+    invoice = get_object_or_404(Invoice, pk=invoice_id, student=child)
+
+    if request.method != 'POST':
+        return redirect('accounts:parent_fees')
+
+    if invoice.status == 'PAID':
+        messages.info(request, "This invoice is already fully paid.")
+        return redirect('accounts:parent_fees')
+
+    # ─── Read amount from POST ───
+    raw_amount = request.POST.get('amount', '').strip()
+    reference  = request.POST.get('reference', '').strip() or None
+
+    if not raw_amount:
+        messages.error(request, "Please enter an amount.")
+        return redirect('accounts:parent_fees')
+
+    try:
+        amount = Decimal(raw_amount)
+    except (InvalidOperation, ValueError):
+        messages.error(request, "Invalid amount entered.")
+        return redirect('accounts:parent_fees')
+
+    if amount <= 0:
+        messages.error(request, "Amount must be greater than 0.")
+        return redirect('accounts:parent_fees')
+
+    remaining = invoice.amount_due - invoice.amount_paid
+
+    if amount > remaining:
+        messages.error(
+            request,
+            f"Amount exceeds the remaining balance of Rs. {remaining}.",
+        )
+        return redirect('accounts:parent_fees')
+
+    # ─── Save payment atomically ───
+    with transaction.atomic():
+        Payment.objects.create(
+            invoice=invoice,
+            amount=amount,
+            payment_date=timezone.now(),
+            reference=reference or f"ONLINE-{invoice.id}-{int(timezone.now().timestamp())}",
+        )
+        invoice.amount_paid += amount
+        # invoice.save() triggers status auto-update logic in model
+        invoice.save()
+
+    # Feedback to parent
+    if invoice.status == 'PAID':
+        messages.success(
+            request,
+            f"🎉 Full payment received! Rs. {amount} applied. "
+            f"Invoice for {invoice.fee_structure.category.name} is now PAID.",
+        )
+    else:
+        messages.success(
+            request,
+            f"✅ Partial payment of Rs. {amount} received. "
+            f"Remaining balance: Rs. {invoice.amount_due - invoice.amount_paid}.",
+        )
+
+    return redirect('accounts:parent_fees')
+
+
+@login_required
+def parent_homework(request):
+    from teachers.models import Homework
+    from academics.models import ClassSubject, AcademicYear
+    profile, _ = Profile.objects.get_or_create(user=request.user)
+    child = profile.child
+    if not child:
+        messages.error(request, "No child linked.")
+        return redirect('accounts:parent_dashboard')
+    student_profile = getattr(child, 'student_profile', None)
+    current_year = AcademicYear.objects.filter(is_current=True).first()
+    class_subjects = ClassSubject.objects.filter(
+        class_obj=student_profile.section.class_obj if student_profile and student_profile.section else None,
+        academic_year=current_year
+    ) if student_profile and student_profile.section else ClassSubject.objects.none()
+    homeworks = Homework.objects.filter(
+        class_subject__in=class_subjects, is_active=True
+    ).select_related('class_subject__subject', 'teacher__user').order_by('-assigned_on')
+    return render(request, 'dashboards/parent_homework.html', {
+        'parent': request.user, 'child': child,
+        'homeworks': homeworks, 'today': timezone.localdate(),
+    })
 
 
 # ============================================================
@@ -288,16 +528,13 @@ def profile_edit(request):
     profile, _ = Profile.objects.get_or_create(user=user)
     user_form = UserForm(request.POST or None, request.FILES or None, instance=user)
     profile_form = ProfileForm(request.POST or None, instance=profile)
-    
     if request.method == 'POST' and user_form.is_valid() and profile_form.is_valid():
         user_form.save()
         profile_form.save()
         messages.success(request, "Profile updated.")
         return redirect('accounts:profile')
-        
     return render(request, 'accounts/profile_edit.html', {
-        'user_form': user_form, 
-        'profile_form': profile_form,
+        'user_form': user_form, 'profile_form': profile_form,
     })
 
 
@@ -316,160 +553,36 @@ def password_change(request):
 @login_required
 @role_required('SUPER_ADMIN', 'ADMIN')
 def user_list(request):
-    users = User.objects.all()
-    return render(request, 'accounts/user_list.html', {'users': users})
-
-
-def _parent_student(request, student_id):
-    profile, _ = request.user.parent_profile.__class__.objects.get_or_create(user=request.user)
-    return get_object_or_404(profile.children.select_related(
-        'user', 'section__class_obj', 'academic_year'
-    ), pk=student_id)
+    return render(request, 'accounts/user_list.html', {'users': User.objects.all()})
 
 
 @login_required
-def parent_dashboard(request):
-    if request.user.role != 'PARENT':
-        raise PermissionDenied
-    try:
-        profile = request.user.parent_profile
-    except Exception:
-        from .models import ParentProfile
-        profile = ParentProfile.objects.create(user=request.user)
+def parent_credit_decision(request, credit_id, action):
+    """Parent decides what to do with pending overpayment."""
+    from fees.models import ParentCredit
 
-    children = profile.children.select_related(
-        'user', 'section__class_obj', 'academic_year'
-    ).order_by('roll_number')
-    return render(request, 'accounts/parent_dashboard.html', {
-        'profile': profile,
-        'children': children,
-    })
+    profile, _ = Profile.objects.get_or_create(user=request.user)
+    child = profile.child
+    if not child:
+        messages.error(request, "No child linked.")
+        return redirect('accounts:parent_dashboard')
 
+    credit = get_object_or_404(ParentCredit, pk=credit_id, student=child)
 
-@login_required
-def parent_child_attendance(request, student_id):
-    if request.user.role != 'PARENT':
-        raise PermissionDenied
-    student = _parent_student(request, student_id)
-    from attendance.models import StudentAttendance
-    records = StudentAttendance.objects.filter(student=student.user).order_by('-date')[:90]
-    total = records.count()
-    present = records.filter(status='P').count()
-    percentage = round(present / total * 100, 1) if total else 0
-    return render(request, 'accounts/parent_child_attendance.html', {
-        'student': student, 'records': records, 'percentage': percentage,
-    })
+    if credit.status != ParentCredit.Status.PENDING:
+        messages.info(request, "Decision already made.")
+        return redirect('accounts:parent_fees')
 
-
-@login_required
-def parent_child_results(request, student_id):
-    if request.user.role != 'PARENT':
-        raise PermissionDenied
-    student = _parent_student(request, student_id)
-    from exams.models import Result
-    results = Result.objects.filter(
-        student=student.user, is_published=True
-    ).select_related(
-        'submission__class_subject__subject', 'academic_year'
-    ).order_by('-created_at')
-    return render(request, 'accounts/parent_child_results.html', {
-        'student': student, 'results': results,
-    })
-
-
-@login_required
-def parent_child_fees(request, student_id):
-    if request.user.role != 'PARENT':
-        raise PermissionDenied
-    student = _parent_student(request, student_id)
-    from fees.models import Invoice
-    invoices = Invoice.objects.filter(student=student.user).select_related(
-        'fee_structure__category', 'fee_structure__academic_year'
-    ).order_by('-created_at')
-    return render(request, 'accounts/parent_child_fees.html', {
-        'student': student, 'invoices': invoices,
-    })
-
-
-@login_required
-def parent_child_homework(request, student_id):
-    if request.user.role != 'PARENT':
-        raise PermissionDenied
-    student = _parent_student(request, student_id)
-    from academics.models import ClassSubject
-    from teachers.models import Homework
-    if not student.section or not student.academic_year:
-        homework = Homework.objects.none()
+    if action == 'CARRY':
+        credit.status = ParentCredit.Status.CARRIED
+        messages.success(request, f"✅ Rs. {credit.amount} will be applied to your next invoice.")
+    elif action == 'REFUND':
+        credit.status = ParentCredit.Status.REFUNDED
+        messages.success(request, f"✅ Rs. {credit.amount} marked for refund — admin will process.")
     else:
-        subjects = ClassSubject.objects.filter(
-            class_obj=student.section.class_obj,
-            academic_year=student.academic_year,
-        )
-        homework = Homework.objects.filter(
-            class_subject__in=subjects, is_active=True
-        ).select_related('class_subject__subject', 'teacher__user').order_by('-assigned_on')
-    return render(request, 'accounts/parent_child_homework.html', {
-        'student': student, 'homework': homework,
-    })
+        messages.error(request, "Invalid action.")
+        return redirect('accounts:parent_fees')
 
-
-@login_required
-def dashboard(request):
-    user = request.user
-
-    if user.role == 'TEACHER' and hasattr(user, 'teacher'):
-        return _teacher_dashboard(request)
-    if user.role == 'STUDENT' and hasattr(user, 'student_profile'):
-        return _student_dashboard(request)
-    if user.role == 'PARENT':
-        return _parent_dashboard(request)
-    if user.is_superuser or user.role in ('SUPER_ADMIN', 'ADMIN', 'PRINCIPAL'):
-        return _admin_dashboard(request)
-
-    return render(request, 'dashboards/fallback.html', {'user': user})
-
-
-def _parent_dashboard(request):
-    """Parent sees their child's data."""
-    from students.models import Student
-    from attendance.models import StudentAttendance
-    from exams.models import Result
-    from fees.models import Invoice
-    from teachers.models import Homework, Grade
-    from academics.models import ClassSubject
-    from django.db.models import Avg
-    from django.utils import timezone
-
-    user = request.user
-    profile = user.profile
-    child = profile.child  # 🔗 the linked student
-
-    context = {
-        'parent': user,
-        'child': child,
-    }
-
-    if child and hasattr(child, 'student_profile'):
-        student_profile = child.student_profile
-        today = timezone.localdate()
-
-        context['student'] = student_profile
-        context['today'] = today
-
-        # Attendance
-        att = StudentAttendance.objects.filter(student=child)
-        total_att = att.count()
-        present = att.filter(status='P').count()
-        context['att_pct'] = round((present / total_att * 100), 1) if total_att else 0
-        context['att_today'] = att.filter(date=today).first()
-
-        # Grades, fees, results
-        context['grade_count'] = Grade.objects.filter(student=child).count()
-        context['invoice_count'] = Invoice.objects.filter(student=child, status='UNPAID').count()
-
-        published_results = Result.objects.filter(student=child, is_published=True)
-        context['result_count'] = published_results.count()
-        context['avg_pct'] = round(published_results.aggregate(avg=Avg('percentage'))['avg'] or 0, 1)
-        context['published_results'] = published_results[:3]
-
-    return render(request, 'dashboards/parent.html', context)
+    credit.decision_at = timezone.now()
+    credit.save()
+    return redirect('accounts:parent_fees')

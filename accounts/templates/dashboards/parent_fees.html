@@ -1,0 +1,193 @@
+{% extends 'accounts/base.html' %}
+{% block title %}Child Fees{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h3 class="mb-0">💰 {{ child.get_full_name }}'s Fees</h3>
+        <small class="text-muted">Pay full, partial, or any custom amount — excess is credited</small>
+    </div>
+    <a href="{% url 'accounts:parent_dashboard' %}" class="btn btn-outline-secondary btn-sm">← Back to Dashboard</a>
+</div>
+
+{% if messages %}
+  {% for m in messages %}
+    <div class="alert alert-{{ m.tags|default:'info' }} alert-dismissible fade show">
+      {{ m }}
+      <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+  {% endfor %}
+{% endif %}
+
+{% if credits %}
+<div class="card shadow-sm mb-4 border-warning">
+  <div class="card-header bg-warning text-dark">
+    <strong>💡 Credits / Overpayments</strong>
+  </div>
+  <ul class="list-group list-group-flush">
+    {% for c in credits %}
+    <li class="list-group-item d-flex justify-content-between align-items-center">
+      <div>
+        <strong>Rs. {{ c.amount }}</strong>
+        <br><small class="text-muted">From invoice #{{ c.source_invoice.id|default:"—" }}</small>
+      </div>
+      <div>
+        {% if c.status == 'PENDING' %}
+          <span class="badge bg-warning text-dark me-2">Pending Decision</span>
+          <a href="{% url 'accounts:parent_credit_decision' c.id 'CARRY' %}"
+             class="btn btn-sm btn-success"
+             onclick="return confirm('Apply Rs. {{ c.amount }} to the next invoice?');">
+            ➡ Carry Forward
+          </a>
+          <a href="{% url 'accounts:parent_credit_decision' c.id 'REFUND' %}"
+             class="btn btn-sm btn-danger"
+             onclick="return confirm('Request refund of Rs. {{ c.amount }}?');">
+            ↩ Refund
+          </a>
+        {% elif c.status == 'CARRIED' %}
+          <span class="badge bg-success">✅ Carried Forward</span>
+        {% else %}
+          <span class="badge bg-danger">💵 Refunded</span>
+        {% endif %}
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+</div>
+{% endif %}
+
+<div class="card shadow-sm">
+  <div class="card-body p-0">
+    <table class="table table-hover align-middle mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>#</th>
+          <th>Category</th>
+          <th>Amount Due</th>
+          <th>Paid</th>
+          <th>Remaining</th>
+          <th>Status</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for inv in invoices %}
+        <tr class="{% if inv.status == 'PAID' %}table-success text-muted{% endif %}">
+          <td>{{ forloop.counter }}</td>
+          <td class="fw-bold">{{ inv.fee_structure.category.name }}</td>
+          <td>Rs. {{ inv.amount_due }}</td>
+          <td>Rs. {{ inv.amount_paid }}</td>
+          <td>
+            {% if inv.status == 'PAID' %}
+              <span class="text-success">Rs. 0</span>
+            {% else %}
+              <strong>Rs. {{ inv.remaining_display }}</strong>
+            {% endif %}
+          </td>
+          <td>
+            <span class="badge
+              {% if inv.status == 'PAID' %}bg-success
+              {% elif inv.status == 'PARTIAL' %}bg-warning text-dark
+              {% else %}bg-danger{% endif %}">
+              {{ inv.get_status_display }}
+            </span>
+          </td>
+          <td>
+            {% if inv.status == 'PAID' %}
+              <button class="btn btn-sm btn-success" disabled>✅ Completed</button>
+            {% else %}
+              <button class="btn btn-sm btn-success"
+                      data-bs-toggle="modal"
+                      data-bs-target="#payModal{{ inv.id }}">
+                💵 Pay
+              </button>
+            {% endif %}
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7" class="text-center text-muted py-4">No fee invoices.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% for inv in invoices %}
+  {% if inv.status != 'PAID' %}
+  <div class="modal fade" id="payModal{{ inv.id }}" tabindex="-1">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <form method="post" action="{% url 'accounts:parent_pay_invoice' inv.id %}">
+          {% csrf_token %}
+          <div class="modal-header bg-success text-white">
+            <h5 class="modal-title">💵 Pay Fee — {{ inv.fee_structure.category.name }}</h5>
+            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+          </div>
+          <div class="modal-body">
+            <div class="alert alert-info small mb-3">
+              <strong>Amount Due:</strong> Rs. {{ inv.amount_due }}<br>
+              <strong>Already Paid:</strong> Rs. {{ inv.amount_paid }}<br>
+              <strong>Remaining Balance:</strong>
+              <span class="text-danger fw-bold">Rs. {{ inv.remaining_display }}</span>
+            </div>
+
+            <div class="mb-3">
+              <label class="form-label fw-bold">Amount to Pay (Rs.)</label>
+              <input type="number"
+                     name="amount"
+                     class="form-control form-control-lg"
+                     step="0.01"
+                     min="1"
+                     value="{{ inv.remaining }}"
+                     required>
+              <small class="text-muted">Pay full, partial, OR more than remaining — excess will be credited.</small>
+            </div>
+
+            <div class="mb-3">
+              <label class="form-label fw-bold">If I pay MORE than remaining, what should happen?</label>
+              <div class="form-check">
+                <input class="form-check-input" type="radio" name="overpay_action"
+                       value="CARRY" id="carry{{ inv.id }}" checked>
+                <label class="form-check-label" for="carry{{ inv.id }}">
+                  ➡ Carry forward to the next invoice (recommended)
+                </label>
+              </div>
+              <div class="form-check">
+                <input class="form-check-input" type="radio" name="overpay_action"
+                       value="REFUND" id="refund{{ inv.id }}">
+                <label class="form-check-label" for="refund{{ inv.id }}">
+                  ↩ Request a refund
+                </label>
+              </div>
+            </div>
+
+            <div class="mb-2">
+              <label class="form-label fw-bold">Reference / TXN ID <small class="text-muted">(optional)</small></label>
+              <input type="text" name="reference" class="form-control" placeholder="e.g. eSewa-123456">
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-success px-4">✅ Confirm Payment</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+{% endfor %}
+
+<script>
+document.querySelectorAll('.quick-amount').forEach(btn => {
+  btn.addEventListener('click', function() {
+    const modal = this.closest('.modal');
+    const input = modal.querySelector('input[name="amount"]');
+    if (input) {
+      input.value = this.dataset.amount;
+      input.focus();
+    }
+  });
+});
+</script>
+
+{% endblock %}

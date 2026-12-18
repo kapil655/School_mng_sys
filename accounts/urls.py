@@ -9,7 +9,7 @@ urlpatterns = [
     path('logout/',          views.logout_view,     name='logout'),
     path('register/',        views.register_view,   name='register'),
 
-    # Dashboard (role-aware: admin / teacher / student / fallback)
+    # Master dashboard
     path('dashboard/',       views.dashboard,       name='dashboard'),
 
     # Profile
@@ -21,9 +21,14 @@ urlpatterns = [
     path('users/',           views.user_list,       name='user_list'),
 
     # Parent portal
-    path('parent/dashboard/', views.parent_dashboard, name='parent_dashboard'),
-    path('parent/child/<int:student_id>/attendance/', views.parent_child_attendance, name='parent_child_attendance'),
-    path('parent/child/<int:student_id>/results/', views.parent_child_results, name='parent_child_results'),
-    path('parent/child/<int:student_id>/fees/', views.parent_child_fees, name='parent_child_fees'),
-    path('parent/child/<int:student_id>/homework/', views.parent_child_homework, name='parent_child_homework'),
+    path('parent/dashboard/',                   views.parent_dashboard,     name='parent_dashboard'),
+    path('parent/attendance/',                  views.parent_attendance,    name='parent_attendance'),
+    path('parent/grades/',                      views.parent_grades,        name='parent_grades'),
+    path('parent/results/',                     views.parent_results,       name='parent_results'),
+    path('parent/fees/',                        views.parent_fees,          name='parent_fees'),
+    path('parent/fees/<int:invoice_id>/pay/',   views.parent_pay_invoice,   name='parent_pay_invoice'),
+    path('parent/homework/',                    views.parent_homework,      name='parent_homework'),
+    path('parent/credit/<int:credit_id>/<str:action>/',
+     views.parent_credit_decision,
+     name='parent_credit_decision'),
 ]

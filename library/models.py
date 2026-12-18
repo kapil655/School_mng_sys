@@ -60,3 +60,5 @@ class BookIssue(models.Model):
 
     def __str__(self):
         return f"{self.book.title} - {self.student.get_full_name()}"
+
+    

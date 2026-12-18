@@ -1,0 +1,23 @@
+{% extends 'accounts/base.html' %}
+{% block title %}Child Grades{% endblock %}
+{% block content %}
+<h3>📊 {{ child.get_full_name }}'s Grades</h3>
+<div class="row g-3 mt-3">
+    {% for subject, grade_list in subject_grades.items %}
+    <div class="col-md-4">
+        <div class="card shadow-sm h-100">
+            <div class="card-header bg-primary text-white">{{ subject }}</div>
+            <ul class="list-group list-group-flush">
+                {% for g in grade_list %}
+                <li class="list-group-item d-flex justify-content-between">
+                    <span>{{ g.get_term_display }}</span>
+                    <span class="badge bg-primary">{{ g.grade }}</span>
+                </li>
+                {% endfor %}
+            </ul>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+<a href="{% url 'accounts:parent_dashboard' %}" class="btn btn-secondary mt-4">Back</a>
+{% endblock %}

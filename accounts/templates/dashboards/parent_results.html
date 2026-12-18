@@ -1,0 +1,22 @@
+{% extends 'accounts/base.html' %}
+{% block title %}Child Results{% endblock %}
+{% block content %}
+<h3>🏆 {{ child.get_full_name }}'s Published Results</h3>
+<table class="table table-striped bg-white shadow-sm mt-3">
+    <thead><tr><th>Exam</th><th>Subject</th><th>Marks</th><th>Grade</th><th>Percentage</th></tr></thead>
+    <tbody>
+        {% for r in results %}
+        <tr>
+            <td>{{ r.submission.exam_name }}</td>
+            <td>{{ r.submission.class_subject.subject.name }}</td>
+            <td>{{ r.obtained_marks }}/{{ r.total_marks }}</td>
+            <td><span class="badge bg-primary">{{ r.grade }}</span></td>
+            <td>{{ r.percentage }}%</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="5" class="text-center text-muted">No published results.</td></tr>
+        {% endfor %}
+    </tbody>
+</table>
+<a href="{% url 'accounts:parent_dashboard' %}" class="btn btn-secondary">Back</a>
+{% endblock %}
