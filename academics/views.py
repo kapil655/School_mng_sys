@@ -1,7 +1,7 @@
 from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
 from django.urls import reverse_lazy
 from django.views.generic import (
-    ListView, CreateView, UpdateView, DeleteView, TemplateView
+    ListView, CreateView, UpdateView, DeleteView, TemplateView, View
 )
 from django.contrib import messages
 from django.db.models import Count
@@ -254,3 +254,31 @@ class ClassSubjectDeleteView(LoginRequiredMixin, AdminRequiredMixin, DeleteView)
     def form_valid(self, form):
         messages.success(self.request, "Mapping removed.")
         return super().form_valid(form)
+
+    from django.views.generic import View
+from django.shortcuts import render, redirect, get_object_or_404
+from django.contrib import messages
+from .models import ClassSubject
+from teachers.models import Teacher
+
+
+class TeacherAssignmentView(View):
+    def get(self, request):
+        teachers = Teacher.objects.select_related('user').order_by('user__first_name')
+        class_subjects = ClassSubject.objects.select_related(
+            'class_obj', 'subject', 'academic_year'
+        ).order_by('class_obj__order', 'subject__name')
+
+        return render(request, 'academics/teacher_assignment.html', {
+            'teachers': teachers,
+            'class_subjects': class_subjects,
+        })
+
+    def post(self, request):
+        teacher_id = request.POST.get('teacher_id')
+        selected_ids = request.POST.getlist('class_subjects')
+
+        teacher = get_object_or_404(Teacher, pk=teacher_id)
+        teacher.assigned_classes.set(selected_ids)
+        messages.success(request, f"✅ Assigned {len(selected_ids)} subject(s) to {teacher.user.get_full_name()}.")
+        return redirect('academics:teacher_assignments')

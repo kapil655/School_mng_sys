@@ -1,7 +1,7 @@
 from django import forms
-from django.contrib.auth.forms import AuthenticationForm, PasswordChangeForm
+from django.contrib.auth.forms import AuthenticationForm
 from .models import User, Profile
-from academics.models import Class, Subject
+from academics.models import Class, Subject, ClassSubject, AcademicYear
 
 
 class LoginForm(AuthenticationForm):
@@ -24,7 +24,7 @@ class RegisterForm(forms.ModelForm):
         widget=forms.PasswordInput(attrs={'class': 'form-control'})
     )
 
-    # For students
+    # ===== STUDENT FIELDS =====
     class_obj = forms.ModelChoiceField(
         queryset=Class.objects.all().order_by('order', 'name'),
         required=False,
@@ -40,13 +40,29 @@ class RegisterForm(forms.ModelForm):
         empty_label="— Select an Elective —"
     )
 
-    # For parents — select their child
+    # ===== PARENT FIELD =====
     child = forms.ModelChoiceField(
         queryset=User.objects.filter(role='STUDENT', is_active=True).order_by('first_name'),
         required=False,
         widget=forms.Select(attrs={'class': 'form-select', 'id': 'id_child'}),
         label="Select Your Child (Parents Only)",
         empty_label="— Select Your Child —"
+    )
+
+    # ===== TEACHER FIELDS =====
+    teacher_class = forms.ModelChoiceField(
+        queryset=Class.objects.all().order_by('order', 'name'),
+        required=False,
+        widget=forms.Select(attrs={'class': 'form-select', 'id': 'id_teacher_class'}),
+        label="Select Class (Teachers Only)",
+        empty_label="— Select a Class —"
+    )
+    teacher_subject = forms.ModelChoiceField(
+        queryset=ClassSubject.objects.none(),
+        required=False,
+        widget=forms.Select(attrs={'class': 'form-select', 'id': 'id_teacher_subject'}),
+        label="Select Subject (Teachers Only)",
+        empty_label="— Select a Subject —"
     )
 
     class Meta:
@@ -63,16 +79,35 @@ class RegisterForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
 
-        # 🚨 If any admin already exists, remove Admin options from the dropdown
+        # Hide admin options if any admin already exists
         admin_exists = (
             User.objects.filter(role__in=['SUPER_ADMIN', 'ADMIN']).exists()
             or User.objects.filter(is_superuser=True).exists()
         )
         if admin_exists:
             self.fields['role'].choices = [
-                (value, label) for value, label in User.Role.choices
-                if value not in ('SUPER_ADMIN', 'ADMIN')
+                (v, l) for v, l in User.Role.choices
+                if v not in ('SUPER_ADMIN', 'ADMIN')
             ]
+
+        # Populate teacher_subject queryset based on POST data (if any)
+        year = AcademicYear.objects.filter(is_current=True).first()
+        cs_qs = ClassSubject.objects.filter(
+            academic_year=year
+        ).select_related('class_obj', 'subject').order_by('class_obj__order', 'subject__name')
+
+        # If posting with a teacher_class, filter by that
+        teacher_class_id = None
+        if self.data.get('teacher_class'):
+            try:
+                teacher_class_id = int(self.data.get('teacher_class'))
+            except (ValueError, TypeError):
+                pass
+
+        if teacher_class_id:
+            cs_qs = cs_qs.filter(class_obj_id=teacher_class_id)
+
+        self.fields['teacher_subject'].queryset = cs_qs
 
     def clean_email(self):
         email = self.cleaned_data.get('email')
@@ -86,8 +121,10 @@ class RegisterForm(forms.ModelForm):
         class_obj = cleaned.get('class_obj')
         elective = cleaned.get('elective_subject')
         child = cleaned.get('child')
+        teacher_class = cleaned.get('teacher_class')
+        teacher_subject = cleaned.get('teacher_subject')
 
-        # Server-side block: no second admin
+        # Admin role block
         if role in ('SUPER_ADMIN', 'ADMIN'):
             admin_exists = (
                 User.objects.filter(role__in=['SUPER_ADMIN', 'ADMIN']).exists()
@@ -98,15 +135,27 @@ class RegisterForm(forms.ModelForm):
                     "An admin already exists. You cannot register another admin."
                 )
 
+        # Student validation
         if role == 'STUDENT':
             if not class_obj:
                 self.add_error('class_obj', "Please select a class.")
             elif class_obj.order >= 9 and not elective:
                 self.add_error('elective_subject', "You must choose an elective for Class 9 or 10.")
 
+        # Parent validation
         elif role == 'PARENT':
             if not child:
                 self.add_error('child', "Please select your child.")
+
+        # Teacher validation
+        elif role == 'TEACHER':
+            if not teacher_class:
+                self.add_error('teacher_class', "Please select a class to teach.")
+            if not teacher_subject:
+                self.add_error('teacher_subject', "Please select a subject.")
+            if teacher_class and teacher_subject:
+                if teacher_subject.class_obj_id != teacher_class.id:
+                    self.add_error('teacher_subject', "Subject does not belong to selected class.")
 
         return cleaned
 
@@ -122,7 +171,9 @@ class RegisterForm(forms.ModelForm):
         user.set_password(self.cleaned_data['password1'])
         user._selected_class = self.cleaned_data.get('class_obj')
         user._selected_elective = self.cleaned_data.get('elective_subject')
-        user._selected_child = self.cleaned_data.get('child')  # pass to signal
+        user._selected_child = self.cleaned_data.get('child')
+        user._teacher_class = self.cleaned_data.get('teacher_class')
+        user._teacher_subject = self.cleaned_data.get('teacher_subject')
         if commit:
             user.save()
         return user

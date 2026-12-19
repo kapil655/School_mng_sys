@@ -1,0 +1,191 @@
+{% extends 'accounts/base.html' %}
+{% block title %}Welcome — School MS{% endblock %}
+
+{% block content %}
+
+<!-- ==================== HERO ==================== -->
+<div class="card border-0 shadow-sm mb-4" style="background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%); color: white;">
+    <div class="card-body p-5 text-center">
+        <h1 class="display-4 fw-bold mb-2">🎓 School Management System</h1>
+        <p class="lead mb-4">
+            A complete, modern academic platform for students, teachers, parents & administrators.
+        </p>
+        <div class="d-flex justify-content-center gap-2 flex-wrap">
+            <a href="{% url 'accounts:login' %}" class="btn btn-light btn-lg px-4">
+                🔑 Login
+            </a>
+            <a href="{% url 'accounts:register' %}" class="btn btn-warning btn-lg px-4">
+                📝 Register
+            </a>
+        </div>
+    </div>
+</div>
+
+<!-- ==================== STATS ==================== -->
+<div class="row g-3 mb-4">
+    <div class="col-md-3">
+        <div class="card text-center shadow-sm h-100">
+            <div class="card-body">
+                <h2 class="text-primary fw-bold mb-0">{{ total_students }}</h2>
+                <small class="text-muted">Students Enrolled</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-center shadow-sm h-100">
+            <div class="card-body">
+                <h2 class="text-success fw-bold mb-0">{{ total_teachers }}</h2>
+                <small class="text-muted">Qualified Teachers</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-center shadow-sm h-100">
+            <div class="card-body">
+                <h2 class="text-info fw-bold mb-0">{{ class_count }}</h2>
+                <small class="text-muted">Classes Available</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-center shadow-sm h-100">
+            <div class="card-body">
+                <h2 class="text-warning fw-bold mb-0">{{ subject_count }}</h2>
+                <small class="text-muted">Subjects Offered</small>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ==================== ACADEMICS ==================== -->
+<hr class="mt-4">
+<h4 class="mb-3">📚 Academics</h4>
+
+{% if current_year %}
+<div class="alert alert-info">
+    <strong>Current Academic Year:</strong> {{ current_year.name }}
+    ({{ current_year.start_date }} → {{ current_year.end_date }})
+</div>
+{% endif %}
+
+<div class="row g-3">
+    <div class="col-md-6">
+        <div class="card shadow-sm h-100">
+            <div class="card-header bg-primary text-white">🏫 Classes &amp; Sections</div>
+            <ul class="list-group list-group-flush" style="max-height: 300px; overflow-y: auto;">
+                {% for c in classes %}
+                <li class="list-group-item d-flex justify-content-between">
+                    <span><strong>{{ c.name }}</strong></span>
+                    <span>
+                        {% for s in c.sections.all %}
+                            <span class="badge bg-secondary">{{ s.name }}</span>
+                        {% empty %}
+                            <span class="text-muted small">No sections</span>
+                        {% endfor %}
+                    </span>
+                </li>
+                {% empty %}
+                <li class="list-group-item text-muted">No classes yet.</li>
+                {% endfor %}
+            </ul>
+        </div>
+    </div>
+
+    <div class="col-md-6">
+        <div class="card shadow-sm h-100">
+            <div class="card-header bg-success text-white">📖 Subjects Offered</div>
+            <ul class="list-group list-group-flush" style="max-height: 300px; overflow-y: auto;">
+                {% for subj in subjects %}
+                <li class="list-group-item d-flex justify-content-between">
+                    <span>{{ subj.name }}</span>
+                    <span class="badge bg-light text-dark">{{ subj.code }}</span>
+                </li>
+                {% empty %}
+                <li class="list-group-item text-muted">No subjects yet.</li>
+                {% endfor %}
+            </ul>
+        </div>
+    </div>
+</div>
+
+<!-- ==================== TEACHERS ==================== -->
+<hr class="mt-4">
+<h4 class="mb-3">👨‍🏫 Our Teachers</h4>
+
+<div class="row g-3">
+    {% for t in teachers %}
+    <div class="col-md-4">
+        <div class="card shadow-sm h-100 border-0 border-top border-4 border-info">
+            <div class="card-body text-center">
+                <div class="rounded-circle bg-info text-white mx-auto mb-2 d-flex align-items-center justify-content-center"
+                     style="width: 60px; height: 60px; font-size: 1.5rem;">
+                    {{ t.user.first_name|first|upper }}
+                </div>
+                <h6 class="fw-bold mb-0">{{ t.user.get_full_name }}</h6>
+                <small class="text-muted">Employee ID: {{ t.employee_id }}</small>
+                <hr class="my-2">
+                <small class="text-muted d-block mb-1">Teaches:</small>
+                {% for cs in t.assigned_classes.all|slice:":3" %}
+                    <span class="badge bg-light text-dark border">{{ cs.subject.name }}</span>
+                {% empty %}
+                    <span class="text-muted small">No classes assigned</span>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+    {% empty %}
+    <div class="col-12">
+        <div class="alert alert-info">No teachers registered yet.</div>
+    </div>
+    {% endfor %}
+</div>
+
+<!-- ==================== FACILITIES ==================== -->
+<hr class="mt-4">
+<h4 class="mb-3">🎁 Facilities &amp; Features</h4>
+
+<div class="row g-3">
+    {% for f in facilities %}
+    <div class="col-md-3">
+        <div class="card shadow-sm h-100 text-center border-0">
+            <div class="card-body">
+                <div class="display-4 mb-2">{{ f.icon }}</div>
+                <h6 class="fw-bold">{{ f.title }}</h6>
+                <p class="small text-muted mb-0">{{ f.desc }}</p>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+<!-- ==================== NOTICES ==================== -->
+{% if notices %}
+<hr class="mt-4">
+<h4 class="mb-3">📢 Latest Notices</h4>
+<ul class="list-group shadow-sm">
+    {% for n in notices %}
+    <li class="list-group-item">
+        <strong>{{ n.title }}</strong>
+        <br><small class="text-muted">{{ n.date_posted|date:"d M Y, H:i" }}</small>
+        <p class="mt-2 mb-0">{{ n.content|truncatechars:150 }}</p>
+    </li>
+    {% endfor %}
+</ul>
+{% endif %}
+
+<!-- ==================== CTA ==================== -->
+<hr class="mt-4">
+<div class="card shadow-sm border-primary">
+    <div class="card-body text-center p-4">
+        <h4 class="mb-3">Ready to join?</h4>
+        <p class="text-muted mb-3">
+            Register as a Student, Teacher, or Parent to access your personalized dashboard.
+        </p>
+        <div class="d-flex justify-content-center gap-2">
+            <a href="{% url 'accounts:login' %}" class="btn btn-primary px-4">🔑 Login</a>
+            <a href="{% url 'accounts:register' %}" class="btn btn-success px-4">📝 Register</a>
+        </div>
+    </div>
+</div>
+
+{% endblock %}

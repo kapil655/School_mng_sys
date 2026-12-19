@@ -586,3 +586,112 @@ def parent_credit_decision(request, credit_id, action):
     credit.decision_at = timezone.now()
     credit.save()
     return redirect('accounts:parent_fees')
+
+# ============================================================
+# PUBLIC LANDING PAGE (no login required)
+# ============================================================
+def public_home(request):
+    """
+    Public landing page shown BEFORE login/registration.
+    Shows school academics, teachers, classes, facilities.
+    """
+    from academics.models import Class, Section, Subject, AcademicYear, ClassSubject
+    from teachers.models import Teacher
+    from accounts.models import User
+    from notices.models import Notice
+
+    current_year = AcademicYear.objects.filter(is_current=True).first()
+
+    # ---- Academics ----
+    classes = Class.objects.prefetch_related('sections').order_by('order', 'name')
+    subjects = Subject.objects.all().order_by('name')
+    sections = Section.objects.select_related('class_obj').order_by('class_obj__order', 'name')
+    class_count = classes.count()
+    subject_count = subjects.count()
+    section_count = sections.count()
+
+    # ---- Teachers ----
+    teachers = Teacher.objects.select_related('user').prefetch_related(
+        'assigned_classes__subject'
+    ).order_by('employee_id')
+
+    # ---- Stats ----
+    total_students = User.objects.filter(role='STUDENT', is_active=True).count()
+    total_teachers = teachers.count()
+
+    # ---- Notices (public ones only) ----
+    notices = Notice.objects.filter(
+        is_active=True, audience__in=['ALL', 'PARENTS']
+    ).order_by('-date_posted')[:5]
+
+    # ---- Facilities (fixed list - edit freely) ----
+    facilities = [
+        {'icon': '📚', 'title': 'Digital Library',       'desc': '50+ books with online borrowing & automatic fine calculation.'},
+        {'icon': '🎓', 'title': 'Exam & Report Card',    'desc': 'Full exam pipeline — teacher submits → admin approves → students view result.'},
+        {'icon': '📅', 'title': 'Auto Timetable',        'desc': 'Greedy constraint algorithm generates clash-free schedules.'},
+        {'icon': '📋', 'title': 'Attendance Tracking',   'desc': 'Daily student & teacher attendance with 75% eligibility warning.'},
+        {'icon': '💰', 'title': 'Online Fee Payment',    'desc': 'Parents can pay partial/full fees with credit carry-forward.'},
+        {'icon': '👨‍👩‍👦', 'title': 'Parent Portal',     'desc': 'Parents track their child’s attendance, grades, fees & homework.'},
+        {'icon': '📢', 'title': 'Notice Board',          'desc': 'Role-targeted announcements for teachers, students & parents.'},
+        {'icon': '📝', 'title': 'Homework & Tests',      'desc': 'Teachers assign, students view — with due-date tracking.'},
+    ]
+
+    context = {
+        'current_year': current_year,
+        'classes': classes,
+        'subjects': subjects,
+        'sections': sections,
+        'class_count': class_count,
+        'subject_count': subject_count,
+        'section_count': section_count,
+        'teachers': teachers,
+        'total_students': total_students,
+        'total_teachers': total_teachers,
+        'notices': notices,
+        'facilities': facilities,
+    }
+    return render(request, 'accounts/public_home.html', context)
+
+
+import json
+from django.core.serializers.json import DjangoJSONEncoder
+# (add these at the top if not already present)
+
+
+@require_http_methods(['GET', 'POST'])
+def register_view(request):
+    if request.user.is_authenticated:
+        return redirect('accounts:dashboard')
+
+    form = RegisterForm(request.POST or None)
+
+    if request.method == 'POST' and form.is_valid():
+        user = form.save()
+        messages.success(request, "Account created successfully! Please log in.")
+        return redirect('accounts:login')
+
+    # 🚨 Pass ClassSubject data for teacher subject dropdown (JS)
+    from academics.models import ClassSubject, AcademicYear
+
+    year = AcademicYear.objects.filter(is_current=True).first()
+
+    all_cs = ClassSubject.objects.filter(
+        academic_year=year
+    ).select_related('class_obj', 'subject').prefetch_related('teachers')
+
+    cs_data = []
+    for cs in all_cs:
+        teachers_assigned = cs.teachers.count()
+        cs_data.append({
+            'id': cs.id,
+            'class_id': cs.class_obj_id,
+            'class_name': cs.class_obj.name,
+            'subject_name': cs.subject.name,
+            'subject_code': cs.subject.code,
+            'is_claimed': teachers_assigned > 0,
+        })
+
+    return render(request, 'accounts/register.html', {
+        'form': form,
+        'cs_data_json': json.dumps(cs_data, cls=DjangoJSONEncoder),
+    })

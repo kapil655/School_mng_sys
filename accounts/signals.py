@@ -6,69 +6,74 @@ from .models import User, Profile
 @receiver(post_save, sender=User)
 def create_profile(sender, instance, created, **kwargs):
     if created:
-        profile = Profile.objects.get_or_create(user=instance)[0]
-        _ensure_role_profile(instance, profile)
-    else:
-        # If role changed later, ensure profile updates
-        profile = Profile.objects.get_or_create(user=instance)[0]
-        _ensure_role_profile(instance, profile)
+        Profile.objects.get_or_create(user=instance)
+        _ensure_role_profile(instance)
 
 
-def _ensure_role_profile(user, profile):
+def _ensure_role_profile(user):
     try:
         if user.role == 'TEACHER':
             from teachers.models import Teacher
-            Teacher.objects.get_or_create(user=user)
+            from academics.models import ClassSubject
+
+            teacher, _ = Teacher.objects.get_or_create(
+                user=user,
+                defaults={'employee_id': f'T{user.id:04d}'},
+            )
+
+            # Assign the chosen subject
+            selected_subject_cs = getattr(user, '_teacher_subject', None)
+            selected_class = getattr(user, '_teacher_class', None)
+
+            if selected_subject_cs:
+                teacher.assigned_classes.add(selected_subject_cs)
+            elif selected_class:
+                cs_list = ClassSubject.objects.filter(class_obj=selected_class)
+                teacher.assigned_classes.set(cs_list)
 
         elif user.role == 'STUDENT':
             from students.models import Student
-            from academics.models import Section, AcademicYear
+            from academics.models import Section, AcademicYear, ClassSubject
 
-            student, created = Student.objects.get_or_create(user=user)
+            student, _ = Student.objects.get_or_create(
+                user=user,
+                defaults={'roll_number': f'C{user.id}R1'},
+            )
 
-            if created or not student.section:
-                selected_class = getattr(user, '_selected_class', None)
-                if selected_class:
-                    default_section = Section.objects.filter(class_obj=selected_class).first()
-                else:
-                    default_section = Section.objects.first()
+            selected_class = getattr(user, '_selected_class', None)
+            selected_elective = getattr(user, '_selected_elective', None)
+            current_year = AcademicYear.objects.filter(is_current=True).first()
 
-                current_year = AcademicYear.objects.filter(is_current=True).first()
-                if default_section and current_year:
+            if selected_class and current_year:
+                default_section = Section.objects.filter(class_obj=selected_class).first()
+                if default_section:
                     student.section = default_section
                     student.academic_year = current_year
                     student.save()
-
-            # Register elective
-            selected_elective = getattr(user, '_selected_elective', None)
-            if selected_elective and student.section:
-                from academics.models import ClassSubject
-                ClassSubject.objects.get_or_create(
-                    class_obj=student.section.class_obj,
-                    subject=selected_elective,
-                    academic_year=student.academic_year,
-                    defaults={'full_marks': 100, 'pass_marks': 40}
-                )
-
-            # Auto-create Fee Invoice
-            from fees.models import FeeStructure, Invoice
-            if student.section:
-                fee_structure = FeeStructure.objects.filter(
-                    class_obj=student.section.class_obj,
-                    academic_year=student.academic_year
-                ).first()
-                if fee_structure:
-                    Invoice.objects.get_or_create(
-                        student=user, fee_structure=fee_structure,
-                        defaults={'amount_due': fee_structure.amount}
+                if selected_elective:
+                    ClassSubject.objects.get_or_create(
+                        class_obj=selected_class, subject=selected_elective,
+                        academic_year=current_year,
+                        defaults={'full_marks': 100, 'pass_marks': 40}
                     )
 
-        # 🚨 NEW: PARENT — link to child
+            from fees.models import FeeStructure, Invoice
+            if student.section:
+                fs = FeeStructure.objects.filter(
+                    class_obj=student.section.class_obj,
+                    academic_year=student.academic_year).first()
+                if fs:
+                    Invoice.objects.get_or_create(
+                        student=user, fee_structure=fs,
+                        defaults={'amount_due': fs.amount})
+
         elif user.role == 'PARENT':
+            from .models import Profile
+            profile, _ = Profile.objects.get_or_create(user=user)
             selected_child = getattr(user, '_selected_child', None)
             if selected_child:
                 profile.child = selected_child
                 profile.save()
-                
-    except Exception as e:
+
+    except Exception:
         pass

@@ -11,6 +11,7 @@ urlpatterns = [
     path('years/add/',             views.AcademicYearCreateView.as_view(), name='academic_year_add'),
     path('years/<int:pk>/edit/',   views.AcademicYearUpdateView.as_view(), name='academic_year_edit'),
     path('years/<int:pk>/delete/', views.AcademicYearDeleteView.as_view(), name='academic_year_delete'),
+    path('teacher-assignments/', views.TeacherAssignmentView.as_view(), name='teacher_assignments'),
 
     # Classes
     path('classes/',                 views.ClassListView.as_view(),   name='class_list'),

@@ -1,0 +1,63 @@
+{% extends 'accounts/base.html' %}
+{% block title %}Submit Exam Marks{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-8">
+        <div class="card shadow-sm border-0 border-top border-4 border-warning">
+            <div class="card-header bg-white">
+                <h4 class="mb-0">📝 Create Exam Submission</h4>
+                <small class="text-muted">
+                    Select the class, subject, academic year and exam name. Once created, you can enter marks for every student.
+                </small>
+            </div>
+            <div class="card-body">
+
+                {% if form.errors %}
+                <div class="alert alert-danger">
+                    <strong>Fix the errors below:</strong>
+                    {{ form.non_field_errors }}
+                </div>
+                {% endif %}
+
+                <form method="post">
+                    {% csrf_token %}
+
+                    {% for field in form %}
+                        <div class="mb-3">
+                            <label class="form-label fw-bold">{{ field.label }}</label>
+                            {{ field }}
+                            {% if field.help_text %}
+                                <small class="text-muted d-block">{{ field.help_text }}</small>
+                            {% endif %}
+                            {% if field.errors %}
+                                <div class="text-danger small mt-1">{{ field.errors|striptags }}</div>
+                            {% endif %}
+                        </div>
+                    {% endfor %}
+
+                    <div class="alert alert-info small mt-3 mb-0">
+                        <strong>ℹ️ How this works:</strong>
+                        <ul class="mb-0 mt-2">
+                            <li>After you create this submission, you'll enter each student's marks.</li>
+                            <li>Click <strong>Submit to Admin</strong> when done.</li>
+                            <li>Admin reviews &amp; approves → results are generated &amp; published to students.</li>
+                            <li>If the Admin rejects it, you can fix the marks and resubmit.</li>
+                        </ul>
+                    </div>
+
+                    <div class="d-flex gap-2 mt-4">
+                        <button type="submit" class="btn btn-warning fw-bold px-4">
+                            ✅ Create Submission
+                        </button>
+                        <a href="{% url 'teachers:exam_mark_list' %}" class="btn btn-secondary">
+                            Cancel
+                        </a>
+                    </div>
+                </form>
+
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
