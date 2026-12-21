@@ -6,30 +6,22 @@ from django.utils import timezone
 from django.views.generic import View, ListView, DetailView
 
 from academics.models import AcademicYear
-from teachers.models import ExamMarkSubmission, Teacher
+from teachers.models import ExamMarkSubmission
 from accounts.models import User
 from .models import Result
-from .forms import ResultFilterForm, RejectForm
 
 
-# ---------- Mixins ----------
+# ============================================================
+# MIXINS
+# ============================================================
 class AdminRequiredMixin(UserPassesTestMixin):
     def test_func(self):
         return getattr(self.request.user, 'role', '') in (
             'ADMIN', 'SUPER_ADMIN', 'PRINCIPAL'
         ) or self.request.user.is_superuser
+
     def handle_no_permission(self):
         messages.error(self.request, "Admin access only.")
-        return redirect('accounts:dashboard')
-
-
-class TeacherRequiredMixin(UserPassesTestMixin):
-    def test_func(self):
-        return self.request.user.is_authenticated and \
-               getattr(self.request.user, 'role', '') == 'TEACHER' and \
-               hasattr(self.request.user, 'teacher')
-    def handle_no_permission(self):
-        messages.error(self.request, "Teacher access only.")
         return redirect('accounts:dashboard')
 
 
@@ -38,23 +30,26 @@ class StudentRequiredMixin(UserPassesTestMixin):
         return self.request.user.is_authenticated and \
                getattr(self.request.user, 'role', '') == 'STUDENT' and \
                hasattr(self.request.user, 'student_profile')
+
     def handle_no_permission(self):
         messages.error(self.request, "Student access only.")
         return redirect('accounts:dashboard')
 
 
 # ============================================================
-# ADMIN — dashboard
+# ADMIN — DASHBOARD
 # ============================================================
 class AdminDashboardView(LoginRequiredMixin, AdminRequiredMixin, View):
     def get(self, request):
         pending = ExamMarkSubmission.objects.filter(status='SUBMITTED').count()
+        draft = ExamMarkSubmission.objects.filter(status='DRAFT').count()
         approved = ExamMarkSubmission.objects.filter(status='APPROVED').count()
         rejected = ExamMarkSubmission.objects.filter(status='REJECTED').count()
         published = Result.objects.filter(is_published=True).count()
 
         return render(request, 'exams/admin_dashboard.html', {
             'pending': pending,
+            'draft': draft,
             'approved': approved,
             'rejected': rejected,
             'published': published,
@@ -66,7 +61,7 @@ class AdminDashboardView(LoginRequiredMixin, AdminRequiredMixin, View):
 
 
 # ============================================================
-# ADMIN — list submissions
+# ADMIN — LIST SUBMISSIONS
 # ============================================================
 class SubmissionListView(LoginRequiredMixin, AdminRequiredMixin, ListView):
     template_name = 'exams/submission_list.html'
@@ -101,7 +96,7 @@ class SubmissionListView(LoginRequiredMixin, AdminRequiredMixin, ListView):
 
 
 # ============================================================
-# ADMIN — review a submission
+# ADMIN — REVIEW A SUBMISSION
 # ============================================================
 class SubmissionDetailView(LoginRequiredMixin, AdminRequiredMixin, DetailView):
     model = ExamMarkSubmission
@@ -112,13 +107,12 @@ class SubmissionDetailView(LoginRequiredMixin, AdminRequiredMixin, DetailView):
         ctx = super().get_context_data(**kwargs)
         sub = self.object
         ctx['marks'] = sub.marks.select_related('student').order_by('student__first_name')
-        ctx['reject_form'] = RejectForm()
         ctx['can_approve'] = sub.status in ('SUBMITTED', 'REJECTED')
         return ctx
 
 
 # ============================================================
-# ADMIN — approve submission → generates Results
+# ADMIN — APPROVE → GENERATE RESULTS
 # ============================================================
 class ApproveSubmissionView(LoginRequiredMixin, AdminRequiredMixin, View):
     def post(self, request, pk):
@@ -129,7 +123,6 @@ class ApproveSubmissionView(LoginRequiredMixin, AdminRequiredMixin, View):
             return redirect('exams:submission_detail', pk=pk)
 
         with transaction.atomic():
-            # Delete prior results for this submission (idempotent)
             Result.objects.filter(submission=sub).delete()
 
             created = 0
@@ -147,23 +140,24 @@ class ApproveSubmissionView(LoginRequiredMixin, AdminRequiredMixin, View):
             sub.admin_remarks = ''
             sub.save(update_fields=['status', 'admin_remarks'])
 
-        messages.success(request, f"Approved — {created} result(s) generated. You can publish now.")
+        messages.success(request, f"✅ Approved — {created} result(s) generated. You can publish now.")
         return redirect('exams:submission_detail', pk=pk)
 
 
 # ============================================================
-# ADMIN — reject submission (with remarks)
+# ADMIN — REJECT WITH REMARKS
 # ============================================================
 class RejectSubmissionView(LoginRequiredMixin, AdminRequiredMixin, View):
     def post(self, request, pk):
         sub = get_object_or_404(ExamMarkSubmission, pk=pk)
-        form = RejectForm(request.POST)
-        if not form.is_valid():
+        remarks = request.POST.get('remarks', '').strip()
+
+        if not remarks:
             messages.error(request, "Remarks are required to reject.")
             return redirect('exams:submission_detail', pk=pk)
 
         sub.status = ExamMarkSubmission.Status.REJECTED
-        sub.admin_remarks = form.cleaned_data['remarks']
+        sub.admin_remarks = remarks
         sub.save(update_fields=['status', 'admin_remarks'])
 
         messages.warning(request, "Submission rejected — teacher notified via remarks.")
@@ -171,7 +165,7 @@ class RejectSubmissionView(LoginRequiredMixin, AdminRequiredMixin, View):
 
 
 # ============================================================
-# ADMIN — publish results for a submission
+# ADMIN — PUBLISH RESULTS
 # ============================================================
 class PublishResultsView(LoginRequiredMixin, AdminRequiredMixin, View):
     def post(self, request, pk):
@@ -184,22 +178,31 @@ class PublishResultsView(LoginRequiredMixin, AdminRequiredMixin, View):
         count = 0
         for r in Result.objects.filter(submission=sub, is_published=False):
             r.publish()
-            from notifications.services import notify_student_and_parents
-            notify_student_and_parents(
-                r.student,
-                "Exam result published",
-                f"{sub.exam_name} results have been published.",
-                category='EXAM',
-                url='/exams/my-results/',
-            )
             count += 1
 
-        messages.success(request, f"Published {count} result(s) — students can now see them.")
+        messages.success(request, f"🚀 Published {count} result(s) — students can now see them.")
         return redirect('exams:submission_detail', pk=pk)
 
 
 # ============================================================
-# ADMIN — all results
+# ADMIN — DELETE A SUBMISSION
+# ============================================================
+class DeleteSubmissionView(LoginRequiredMixin, AdminRequiredMixin, View):
+    def post(self, request, pk):
+        sub = get_object_or_404(ExamMarkSubmission, pk=pk)
+
+        if sub.status == 'APPROVED':
+            messages.error(request, "Cannot delete an APPROVED submission.")
+            return redirect('exams:submission_list')
+
+        name = f"{sub.exam_name} · {sub.class_subject}"
+        sub.delete()
+        messages.success(request, f"🗑 Deleted submission: {name}")
+        return redirect('exams:submission_list')
+
+
+# ============================================================
+# ADMIN — ALL RESULTS
 # ============================================================
 class ResultListView(LoginRequiredMixin, AdminRequiredMixin, ListView):
     template_name = 'exams/result_list.html'
@@ -228,7 +231,6 @@ class ResultListView(LoginRequiredMixin, AdminRequiredMixin, ListView):
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
         ctx['years'] = AcademicYear.objects.all()
-        ctx['form'] = ResultFilterForm(self.request.GET or None)
         return ctx
 
 
@@ -239,22 +241,7 @@ class ResultDetailView(LoginRequiredMixin, AdminRequiredMixin, DetailView):
 
 
 # ============================================================
-# TEACHER — own submissions + status
-# ============================================================
-class TeacherSubmissionListView(LoginRequiredMixin, TeacherRequiredMixin, ListView):
-    template_name = 'exams/teacher_submission_list.html'
-    context_object_name = 'submissions'
-
-    def get_queryset(self):
-        return ExamMarkSubmission.objects.filter(
-            teacher=self.request.user.teacher
-        ).select_related(
-            'class_subject__subject', 'class_subject__class_obj', 'academic_year'
-        ).order_by('-created_at')
-
-
-# ============================================================
-# STUDENT — own published results
+# STUDENT — MY RESULTS
 # ============================================================
 class StudentResultsView(LoginRequiredMixin, StudentRequiredMixin, View):
     template_name = 'exams/student_results.html'
@@ -268,7 +255,6 @@ class StudentResultsView(LoginRequiredMixin, StudentRequiredMixin, View):
             'academic_year',
         ).order_by('-submission__exam_name', 'submission__class_subject__subject__name')
 
-        # Group by exam name for nicer display
         grouped = {}
         for r in results:
             grouped.setdefault(r.submission.exam_name, []).append(r)
@@ -280,27 +266,36 @@ class StudentResultsView(LoginRequiredMixin, StudentRequiredMixin, View):
 
 
 # ============================================================
-# STUDENT — report card
+# STUDENT — REPORT CARD
 # ============================================================
 class StudentReportCardView(LoginRequiredMixin, StudentRequiredMixin, View):
     template_name = 'exams/report_card.html'
 
     def get(self, request):
         year = AcademicYear.objects.filter(is_current=True).first()
+
         results = Result.objects.filter(
-            student=request.user, is_published=True,
+            student=request.user,
+            is_published=True,
         ).select_related(
             'submission__class_subject__subject',
-            'academic_year',
+            'submission__academic_year',
         )
+
         if year:
             results = results.filter(academic_year=year)
+
+        # Show FINAL term results if they exist; otherwise all
+        final_results = results.filter(submission__exam_name__icontains='final')
+        if final_results.exists():
+            results = final_results
 
         results = results.order_by('submission__class_subject__subject__name')
 
         total_obtained = sum(float(r.obtained_marks) for r in results)
         total_max = sum(float(r.total_marks) for r in results)
         overall_pct = (total_obtained / total_max * 100) if total_max else 0
+        overall_pass = all(r.is_pass for r in results) if results.exists() else False
 
         return render(request, self.template_name, {
             'student': request.user.student_profile,
@@ -309,4 +304,6 @@ class StudentReportCardView(LoginRequiredMixin, StudentRequiredMixin, View):
             'total_obtained': total_obtained,
             'total_max': total_max,
             'overall_pct': round(overall_pct, 2),
+            'overall_pass': overall_pass,
+            'has_results': results.exists(),
         })

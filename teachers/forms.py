@@ -113,23 +113,22 @@ class ExamMarkForm(forms.ModelForm):
 
 
 class TestForm(forms.ModelForm):
-    # Explicit field with full queryset (works even if __init__ fails)
-    class_subject = forms.ModelChoiceField(
-        queryset=ClassSubject.objects.select_related(
-            'class_obj', 'subject', 'academic_year'
-        ).order_by('class_obj__order', 'subject__name'),
-        widget=forms.Select(attrs={'class': 'form-select'}),
-        label="Class · Subject",
-        empty_label="— Select Class Subject —",
-    )
-
     class Meta:
-        model = Test
-        fields = ['class_subject', 'title', 'date', 'full_marks', 'pass_marks', 'description']
+        model  = Test
+        fields = ['class_subject', 'title', 'term', 'date', 'full_marks', 'pass_marks', 'description']
         widgets = {
-            'title':       forms.TextInput(attrs={'class': 'form-control'}),
-            'date':        forms.DateInput(attrs={'class': 'form-control', 'type': 'date'}),
-            'full_marks':  forms.NumberInput(attrs={'class': 'form-control'}),
-            'pass_marks':  forms.NumberInput(attrs={'class': 'form-control'}),
-            'description': forms.Textarea(attrs={'class': 'form-control', 'rows': 2}),
+            'class_subject': forms.Select(attrs={'class': 'form-select'}),
+            'title':         forms.TextInput(attrs={'class': 'form-control'}),
+            'term':          forms.Select(attrs={
+                                'class': 'form-select',
+                                'id': 'id_term',
+                             }),
+            'date':          forms.DateInput(attrs={
+                                'class': 'form-control',
+                                'type': 'date',
+                                'id': 'id_date',
+                             }),
+            'full_marks':    forms.NumberInput(attrs={'class': 'form-control'}),
+            'pass_marks':    forms.NumberInput(attrs={'class': 'form-control'}),
+            'description':   forms.Textarea(attrs={'class': 'form-control', 'rows': 2}),
         }

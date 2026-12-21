@@ -11,12 +11,10 @@ urlpatterns = [
     path('submissions/<int:pk>/approve/',       views.ApproveSubmissionView.as_view(),  name='approve'),
     path('submissions/<int:pk>/reject/',        views.RejectSubmissionView.as_view(),   name='reject'),
     path('submissions/<int:pk>/publish/',       views.PublishResultsView.as_view(),     name='publish'),
+    path('submissions/<int:pk>/delete/',        views.DeleteSubmissionView.as_view(),   name='delete_submission'),   # 🚨 NEW
 
     path('results/',                            views.ResultListView.as_view(),         name='result_list'),
     path('results/<int:pk>/',                   views.ResultDetailView.as_view(),       name='result_detail'),
-
-    # Teacher
-    path('my-submissions/',                     views.TeacherSubmissionListView.as_view(), name='teacher_submissions'),
 
     # Student
     path('my-results/',                         views.StudentResultsView.as_view(),     name='student_results'),

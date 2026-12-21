@@ -1,28 +1,28 @@
 from django.db import models
 from django.conf import settings
 from django.utils import timezone
-from academics.models import AcademicYear, ClassSubject
+from academics.models import AcademicYear
 from teachers.models import ExamMarkSubmission
 
 
 class Result(models.Model):
     """One result per student per exam submission (per class-subject & year)."""
-    student       = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
-                                      related_name='results',
-                                      limit_choices_to={'role': 'STUDENT'})
-    submission    = models.ForeignKey(ExamMarkSubmission, on_delete=models.CASCADE,
-                                      related_name='results')
-    academic_year = models.ForeignKey(AcademicYear, on_delete=models.CASCADE,
-                                      related_name='results')
-    total_marks   = models.DecimalField(max_digits=8, decimal_places=2, default=0)
+    student        = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
+                                       related_name='results',
+                                       limit_choices_to={'role': 'STUDENT'})
+    submission     = models.ForeignKey(ExamMarkSubmission, on_delete=models.CASCADE,
+                                       related_name='results')
+    academic_year  = models.ForeignKey(AcademicYear, on_delete=models.CASCADE,
+                                       related_name='results')
+    total_marks    = models.DecimalField(max_digits=8, decimal_places=2, default=0)
     obtained_marks = models.DecimalField(max_digits=8, decimal_places=2, default=0)
-    percentage    = models.DecimalField(max_digits=5, decimal_places=2, default=0)
-    grade         = models.CharField(max_length=3, blank=True)
-    is_pass       = models.BooleanField(default=True)
-    is_published  = models.BooleanField(default=False)
-    published_at  = models.DateTimeField(null=True, blank=True)
-    created_at    = models.DateTimeField(auto_now_add=True)
-    updated_at    = models.DateTimeField(auto_now=True)
+    percentage     = models.DecimalField(max_digits=5, decimal_places=2, default=0)
+    grade          = models.CharField(max_length=3, blank=True)
+    is_pass        = models.BooleanField(default=True)
+    is_published   = models.BooleanField(default=False)
+    published_at   = models.DateTimeField(null=True, blank=True)
+    created_at     = models.DateTimeField(auto_now_add=True)
+    updated_at     = models.DateTimeField(auto_now=True)
 
     class Meta:
         unique_together = ('student', 'submission')
@@ -52,7 +52,6 @@ class Result(models.Model):
         self.save(update_fields=['is_published', 'published_at'])
 
     def save(self, *args, **kwargs):
-        # Auto-calculate before first save if fields empty
         if not self.grade:
             self.calculate()
         super().save(*args, **kwargs)

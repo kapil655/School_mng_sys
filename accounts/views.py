@@ -7,12 +7,8 @@ from django.core.exceptions import PermissionDenied
 from django.views.decorators.http import require_http_methods
 from django.utils import timezone
 from django.db.models import Count, Q, Avg
-from django.shortcuts import render, redirect, get_object_or_404
-from django.contrib import messages
-from django.contrib.auth.decorators import login_required
-from django.utils import timezone
-from .models import User, Profile
-
+import json
+from django.core.serializers.json import DjangoJSONEncoder
 
 from .models import User, Profile
 from .forms import LoginForm, RegisterForm, ProfileForm, UserForm
@@ -46,12 +42,39 @@ def logout_view(request):
 def register_view(request):
     if request.user.is_authenticated:
         return redirect('accounts:dashboard')
+
     form = RegisterForm(request.POST or None)
+
     if request.method == 'POST' and form.is_valid():
         user = form.save()
         messages.success(request, "Account created successfully! Please log in.")
         return redirect('accounts:login')
-    return render(request, 'accounts/register.html', {'form': form})
+
+    # 🚨 Pass ClassSubject data for teacher subject dropdown (JS)
+    from academics.models import ClassSubject, AcademicYear
+
+    year = AcademicYear.objects.filter(is_current=True).first()
+
+    all_cs = ClassSubject.objects.filter(
+        academic_year=year
+    ).select_related('class_obj', 'subject').prefetch_related('teachers')
+
+    cs_data = []
+    for cs in all_cs:
+        teachers_assigned = cs.teachers.count()
+        cs_data.append({
+            'id': cs.id,
+            'class_id': cs.class_obj_id,
+            'class_name': cs.class_obj.name,
+            'subject_name': cs.subject.name,
+            'subject_code': cs.subject.code,
+            'is_claimed': teachers_assigned > 0,
+        })
+
+    return render(request, 'accounts/register.html', {
+        'form': form,
+        'cs_data_json': json.dumps(cs_data, cls=DjangoJSONEncoder),
+    })
 
 
 # ============================================================
@@ -91,7 +114,6 @@ def _admin_dashboard(request):
     total_sections = Section.objects.count()
     total_subjects = Subject.objects.count()
 
-    # Parents
     total_parents = User.objects.filter(role='PARENT', is_active=True).count()
     parent_list = Profile.objects.filter(
         user__role='PARENT'
@@ -237,11 +259,11 @@ def _student_dashboard(request):
 # ============================================================
 @login_required
 def parent_dashboard(request):
-    """Parent portal: shows child's attendance, results, fees, timetable, teacher, homework."""
+    """Parent portal: shows child's attendance, results, fees, timetable, teacher, homework, test marks."""
     from attendance.models import StudentAttendance
     from exams.models import Result
     from fees.models import Invoice
-    from teachers.models import Homework, Grade
+    from teachers.models import Homework, Grade, TestMark    # 🚨 added TestMark
     from notices.models import Notice
     from academics.models import ClassSubject, AcademicYear
 
@@ -283,7 +305,7 @@ def parent_dashboard(request):
         'submission__class_subject__subject', 'submission__academic_year'
     ).order_by('-created_at')
 
-    # Class Teacher — 🚨 FIXED: prefetch_related instead of select_related
+    # Class Teacher
     class_teacher = None
     if class_obj and current_year:
         cs = ClassSubject.objects.filter(
@@ -299,6 +321,11 @@ def parent_dashboard(request):
     homeworks = Homework.objects.filter(
         class_subject__in=class_subjects, is_active=True
     ).select_related('class_subject__subject').order_by('-assigned_on')
+
+    # 🚨 Test Marks
+    test_marks = TestMark.objects.filter(student=child).select_related(
+        'test', 'test__class_subject__subject'
+    ).order_by('-test__date')
 
     # Subject-wise grades
     subject_grades = {}
@@ -330,13 +357,14 @@ def parent_dashboard(request):
         'results': results,
         'result_count': results.count(),
         'homeworks': homeworks,
+        'test_marks': test_marks,                 # 🚨 NEW
+        'test_marks_count': test_marks.count(),   # 🚨 NEW
         'today': timezone.localdate(),
         'notices': notices,
     })
 
 
 def _parent_dashboard(request):
-    """Alias used by `dashboard()` router — delegates to parent_dashboard."""
     return parent_dashboard(request)
 
 
@@ -360,7 +388,7 @@ def parent_attendance(request):
 
 @login_required
 def parent_grades(request):
-    from teachers.models import Grade
+    from teachers.models import Grade, TestMark    # 🚨 added TestMark
     profile, _ = Profile.objects.get_or_create(user=request.user)
     child = profile.child
     if not child:
@@ -369,13 +397,21 @@ def parent_grades(request):
     grades = Grade.objects.filter(student=child).select_related(
         'class_subject__subject', 'class_subject__class_obj', 'created_by__user'
     ).order_by('-created_at')
+
+    # 🚨 Test Marks
+    test_marks = TestMark.objects.filter(student=child).select_related(
+        'test', 'test__class_subject__subject'
+    ).order_by('-test__date')
+
     subject_grades = {}
     for g in grades:
         subj = g.class_subject.subject.name
         subject_grades.setdefault(subj, []).append(g)
     return render(request, 'dashboards/parent_grades.html', {
         'parent': request.user, 'child': child,
-        'grades': grades, 'subject_grades': subject_grades,
+        'grades': grades,
+        'test_marks': test_marks,        # 🚨 NEW
+        'subject_grades': subject_grades,
     })
 
 
@@ -397,7 +433,7 @@ def parent_results(request):
 
 @login_required
 def parent_fees(request):
-    from fees.models import Invoice
+    from fees.models import Invoice, ParentCredit
     profile, _ = Profile.objects.get_or_create(user=request.user)
     child = profile.child
     if not child:
@@ -406,15 +442,17 @@ def parent_fees(request):
     invoices = Invoice.objects.filter(student=child).select_related(
         'fee_structure__category', 'fee_structure__class_obj'
     ).order_by('-created_at')
+    credits = ParentCredit.objects.filter(student=child).order_by('-created_at')
     return render(request, 'dashboards/parent_fees.html', {
-        'parent': request.user, 'child': child, 'invoices': invoices,
+        'parent': request.user, 'child': child,
+        'invoices': invoices, 'credits': credits,
     })
 
 
 @login_required
 def parent_pay_invoice(request, invoice_id):
     """Parent pays full, partial, or custom amount on an invoice."""
-    from fees.models import Invoice, Payment
+    from fees.models import Invoice, Payment, ParentCredit
     from decimal import Decimal, InvalidOperation
     from django.db import transaction
 
@@ -433,9 +471,9 @@ def parent_pay_invoice(request, invoice_id):
         messages.info(request, "This invoice is already fully paid.")
         return redirect('accounts:parent_fees')
 
-    # ─── Read amount from POST ───
     raw_amount = request.POST.get('amount', '').strip()
     reference  = request.POST.get('reference', '').strip() or None
+    overpay_action = request.POST.get('overpay_action', 'CARRY')
 
     if not raw_amount:
         messages.error(request, "Please enter an amount.")
@@ -453,40 +491,63 @@ def parent_pay_invoice(request, invoice_id):
 
     remaining = invoice.amount_due - invoice.amount_paid
 
-    if amount > remaining:
-        messages.error(
-            request,
-            f"Amount exceeds the remaining balance of Rs. {remaining}.",
-        )
+    if amount < remaining:
+        with transaction.atomic():
+            Payment.objects.create(
+                invoice=invoice, amount=amount,
+                payment_date=timezone.now(),
+                reference=reference or f"ONLINE-{invoice.id}-{int(timezone.now().timestamp())}",
+            )
+            invoice.amount_paid += amount
+            invoice.save()
+        messages.success(request, f"✅ Partial payment of Rs. {amount} recorded.")
         return redirect('accounts:parent_fees')
 
-    # ─── Save payment atomically ───
-    with transaction.atomic():
-        Payment.objects.create(
-            invoice=invoice,
-            amount=amount,
-            payment_date=timezone.now(),
-            reference=reference or f"ONLINE-{invoice.id}-{int(timezone.now().timestamp())}",
-        )
-        invoice.amount_paid += amount
-        # invoice.save() triggers status auto-update logic in model
-        invoice.save()
+    elif amount == remaining:
+        with transaction.atomic():
+            Payment.objects.create(
+                invoice=invoice, amount=amount,
+                payment_date=timezone.now(),
+                reference=reference or f"ONLINE-{invoice.id}-{int(timezone.now().timestamp())}",
+            )
+            invoice.amount_paid += amount
+            invoice.save()
+        messages.success(request, f"🎉 Full payment of Rs. {amount} received! Invoice PAID.")
+        return redirect('accounts:parent_fees')
 
-    # Feedback to parent
-    if invoice.status == 'PAID':
-        messages.success(
-            request,
-            f"🎉 Full payment received! Rs. {amount} applied. "
-            f"Invoice for {invoice.fee_structure.category.name} is now PAID.",
-        )
     else:
-        messages.success(
-            request,
-            f"✅ Partial payment of Rs. {amount} received. "
-            f"Remaining balance: Rs. {invoice.amount_due - invoice.amount_paid}.",
-        )
+        excess = amount - remaining
+        with transaction.atomic():
+            Payment.objects.create(
+                invoice=invoice, amount=amount,
+                payment_date=timezone.now(),
+                reference=reference or f"ONLINE-{invoice.id}-{int(timezone.now().timestamp())}",
+            )
+            invoice.amount_paid = invoice.amount_due
+            invoice.save()
 
-    return redirect('accounts:parent_fees')
+            ParentCredit.objects.create(
+                student=child,
+                amount=excess,
+                source_invoice=invoice,
+                status=(
+                    ParentCredit.Status.CARRIED if overpay_action == 'CARRY'
+                    else ParentCredit.Status.REFUNDED if overpay_action == 'REFUND'
+                    else ParentCredit.Status.PENDING
+                ),
+                decision_at=timezone.now() if overpay_action in ('CARRY', 'REFUND') else None,
+            )
+
+        if overpay_action == 'CARRY':
+            messages.success(request,
+                f"✅ Paid Rs. {amount}. Rs. {excess} has been carried forward to the next invoice.")
+        elif overpay_action == 'REFUND':
+            messages.success(request,
+                f"✅ Paid Rs. {amount}. Rs. {excess} marked for refund — admin will process.")
+        else:
+            messages.success(request,
+                f"✅ Paid Rs. {amount}. Rs. {excess} pending your decision.")
+        return redirect('accounts:parent_fees')
 
 
 @login_required
@@ -553,12 +614,30 @@ def password_change(request):
 @login_required
 @role_required('SUPER_ADMIN', 'ADMIN')
 def user_list(request):
-    return render(request, 'accounts/user_list.html', {'users': User.objects.all()})
+    role = request.GET.get('role', '').strip()
+    search = request.GET.get('q', '').strip()
+
+    users = User.objects.all().order_by('role', 'first_name')
+    if role:
+        users = users.filter(role=role)
+    if search:
+        users = users.filter(
+            Q(email__icontains=search) |
+            Q(first_name__icontains=search) |
+            Q(last_name__icontains=search) |
+            Q(phone__icontains=search)
+        )
+
+    return render(request, 'accounts/user_list.html', {
+        'users': users,
+        'roles': User.Role.choices,
+        'selected_role': role,
+        'search': search,
+    })
 
 
 @login_required
 def parent_credit_decision(request, credit_id, action):
-    """Parent decides what to do with pending overpayment."""
     from fees.models import ParentCredit
 
     profile, _ = Profile.objects.get_or_create(user=request.user)
@@ -587,44 +666,33 @@ def parent_credit_decision(request, credit_id, action):
     credit.save()
     return redirect('accounts:parent_fees')
 
+
 # ============================================================
-# PUBLIC LANDING PAGE (no login required)
+# PUBLIC LANDING PAGE
 # ============================================================
 def public_home(request):
-    """
-    Public landing page shown BEFORE login/registration.
-    Shows school academics, teachers, classes, facilities.
-    """
-    from academics.models import Class, Section, Subject, AcademicYear, ClassSubject
+    from academics.models import Class, Section, Subject, AcademicYear
     from teachers.models import Teacher
     from accounts.models import User
     from notices.models import Notice
 
     current_year = AcademicYear.objects.filter(is_current=True).first()
 
-    # ---- Academics ----
     classes = Class.objects.prefetch_related('sections').order_by('order', 'name')
     subjects = Subject.objects.all().order_by('name')
     sections = Section.objects.select_related('class_obj').order_by('class_obj__order', 'name')
-    class_count = classes.count()
-    subject_count = subjects.count()
-    section_count = sections.count()
 
-    # ---- Teachers ----
     teachers = Teacher.objects.select_related('user').prefetch_related(
         'assigned_classes__subject'
     ).order_by('employee_id')
 
-    # ---- Stats ----
     total_students = User.objects.filter(role='STUDENT', is_active=True).count()
     total_teachers = teachers.count()
 
-    # ---- Notices (public ones only) ----
     notices = Notice.objects.filter(
         is_active=True, audience__in=['ALL', 'PARENTS']
     ).order_by('-date_posted')[:5]
 
-    # ---- Facilities (fixed list - edit freely) ----
     facilities = [
         {'icon': '📚', 'title': 'Digital Library',       'desc': '50+ books with online borrowing & automatic fine calculation.'},
         {'icon': '🎓', 'title': 'Exam & Report Card',    'desc': 'Full exam pipeline — teacher submits → admin approves → students view result.'},
@@ -641,9 +709,9 @@ def public_home(request):
         'classes': classes,
         'subjects': subjects,
         'sections': sections,
-        'class_count': class_count,
-        'subject_count': subject_count,
-        'section_count': section_count,
+        'class_count': classes.count(),
+        'subject_count': subjects.count(),
+        'section_count': sections.count(),
         'teachers': teachers,
         'total_students': total_students,
         'total_teachers': total_teachers,
@@ -651,47 +719,3 @@ def public_home(request):
         'facilities': facilities,
     }
     return render(request, 'accounts/public_home.html', context)
-
-
-import json
-from django.core.serializers.json import DjangoJSONEncoder
-# (add these at the top if not already present)
-
-
-@require_http_methods(['GET', 'POST'])
-def register_view(request):
-    if request.user.is_authenticated:
-        return redirect('accounts:dashboard')
-
-    form = RegisterForm(request.POST or None)
-
-    if request.method == 'POST' and form.is_valid():
-        user = form.save()
-        messages.success(request, "Account created successfully! Please log in.")
-        return redirect('accounts:login')
-
-    # 🚨 Pass ClassSubject data for teacher subject dropdown (JS)
-    from academics.models import ClassSubject, AcademicYear
-
-    year = AcademicYear.objects.filter(is_current=True).first()
-
-    all_cs = ClassSubject.objects.filter(
-        academic_year=year
-    ).select_related('class_obj', 'subject').prefetch_related('teachers')
-
-    cs_data = []
-    for cs in all_cs:
-        teachers_assigned = cs.teachers.count()
-        cs_data.append({
-            'id': cs.id,
-            'class_id': cs.class_obj_id,
-            'class_name': cs.class_obj.name,
-            'subject_name': cs.subject.name,
-            'subject_code': cs.subject.code,
-            'is_claimed': teachers_assigned > 0,
-        })
-
-    return render(request, 'accounts/register.html', {
-        'form': form,
-        'cs_data_json': json.dumps(cs_data, cls=DjangoJSONEncoder),
-    })

@@ -1,11 +1,17 @@
-{% extends 'exams/base.html' %}
-{% block page_title %}Exam Submissions{% endblock %}
+{% extends 'accounts/base.html' %}
+{% block title %}Exam Submissions{% endblock %}
 
-{% block exams_content %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h3 class="mb-0">📋 Exam Submissions</h3>
+    <a href="{% url 'exams:admin_dashboard' %}" class="btn btn-outline-secondary btn-sm">← Dashboard</a>
+</div>
+
+<!-- Filter Form -->
 <form method="get" class="card shadow-sm p-3 mb-3">
     <div class="row g-2 align-items-end">
         <div class="col-md-4">
-            <label class="form-label">Status</label>
+            <label class="form-label fw-bold">Status</label>
             <select name="status" class="form-select">
                 <option value="">All</option>
                 {% for val, label in statuses %}
@@ -14,7 +20,7 @@
             </select>
         </div>
         <div class="col-md-4">
-            <label class="form-label">Year</label>
+            <label class="form-label fw-bold">Year</label>
             <select name="year" class="form-select">
                 <option value="">All</option>
                 {% for y in years %}
@@ -22,33 +28,100 @@
                 {% endfor %}
             </select>
         </div>
-        <div class="col-md-4"><button class="btn btn-primary w-100">Filter</button></div>
+        <div class="col-md-4">
+            <button class="btn btn-primary w-100">🔍 Filter</button>
+        </div>
     </div>
 </form>
 
-<table class="table table-striped bg-white shadow-sm">
-    <thead><tr><th>Exam</th><th>Class·Subject</th><th>Year</th><th>Teacher</th><th>Status</th><th>Submitted</th><th></th></tr></thead>
-    <tbody>
-        {% for s in submissions %}
-        <tr>
-            <td>{{ s.exam_name }}</td>
-            <td>{{ s.class_subject }}</td>
-            <td>{{ s.academic_year.name }}</td>
-            <td>{{ s.teacher.user.get_full_name }}</td>
-            <td>
-                {% if s.status == 'DRAFT' %}<span class="badge bg-secondary">Draft</span>
-                {% elif s.status == 'SUBMITTED' %}<span class="badge bg-info">Submitted</span>
-                {% elif s.status == 'APPROVED' %}<span class="badge bg-success">Approved</span>
-                {% else %}<span class="badge bg-danger">Rejected</span>{% endif %}
-            </td>
-            <td>{{ s.submitted_at|date:"d M Y"|default:"—" }}</td>
-            <td class="text-end">
-                <a class="btn btn-sm btn-outline-primary" href="{% url 'exams:submission_detail' s.pk %}">Open</a>
-            </td>
-        </tr>
-        {% empty %}
-        <tr><td colspan="7" class="text-center text-muted">No submissions found.</td></tr>
-        {% endfor %}
-    </tbody>
-</table>
+<!-- Submissions Table -->
+<div class="card shadow-sm border-0">
+    <div class="card-body p-0">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Exam</th>
+                    <th>Class · Subject</th>
+                    <th>Year</th>
+                    <th>Teacher</th>
+                    <th>Status</th>
+                    <th>Submitted</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for s in submissions %}
+                <tr>
+                    <td class="fw-bold">{{ s.exam_name }}</td>
+                    <td>{{ s.class_subject }}</td>
+                    <td>{{ s.academic_year.name }}</td>
+                    <td>{{ s.teacher.user.get_full_name }}</td>
+                    <td>
+                        {% if s.status == 'DRAFT' %}
+                            <span class="badge bg-secondary">Draft</span>
+                        {% elif s.status == 'SUBMITTED' %}
+                            <span class="badge bg-info">Submitted</span>
+                        {% elif s.status == 'APPROVED' %}
+                            <span class="badge bg-success">Approved</span>
+                        {% elif s.status == 'REJECTED' %}
+                            <span class="badge bg-danger">Rejected</span>
+                        {% endif %}
+                    </td>
+                    <td>{{ s.submitted_at|date:"d M Y H:i"|default:"—" }}</td>
+                    <td>
+                        <div class="d-flex gap-1 flex-wrap">
+
+                            <!-- VIEW / OPEN -->
+                            <a href="{% url 'exams:submission_detail' s.pk %}"
+                               class="btn btn-sm btn-outline-primary">
+                                👁 View
+                            </a>
+
+                            {% if s.status == 'SUBMITTED' or s.status == 'REJECTED' %}
+                            <!-- APPROVE -->
+                            <form method="post"
+                                  action="{% url 'exams:approve' s.pk %}"
+                                  class="d-inline"
+                                  onsubmit="return confirm('Approve this submission and generate results?');">
+                                {% csrf_token %}
+                                <button class="btn btn-sm btn-success">✅ Approve</button>
+                            </form>
+                            {% endif %}
+
+                            {% if s.status == 'APPROVED' %}
+                            <!-- PUBLISH -->
+                            <form method="post"
+                                  action="{% url 'exams:publish' s.pk %}"
+                                  class="d-inline"
+                                  onsubmit="return confirm('Publish results? Students will see them immediately.');">
+                                {% csrf_token %}
+                                <button class="btn btn-sm btn-primary">🚀 Publish</button>
+                            </form>
+                            {% endif %}
+
+                            {% if s.status != 'APPROVED' %}
+                            <!-- DELETE -->
+                            <form method="post"
+                                  action="{% url 'exams:delete_submission' s.pk %}"
+                                  class="d-inline"
+                                  onsubmit="return confirm('Delete this submission and all its marks?');">
+                                {% csrf_token %}
+                                <button class="btn btn-sm btn-outline-danger">🗑 Delete</button>
+                            </form>
+                            {% endif %}
+
+                        </div>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="7" class="text-center text-muted py-4">
+                        No submissions match this filter.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
 {% endblock %}

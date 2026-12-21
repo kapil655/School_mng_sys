@@ -79,6 +79,50 @@
     <div class="col-md-4"><a href="{% url 'timetable:student_schedule' %}" class="btn btn-outline-info w-100">📅 View Timetable</a></div>
 </div>
 
+<!-- ==================== TEST MARKS 🚨 ==================== -->
+{% if test_marks %}
+<hr class="mt-4">
+<h5>📝 Test Marks</h5>
+<div class="card shadow-sm border-0">
+    <div class="card-body p-0">
+        <table class="table mb-0 align-middle">
+            <thead class="table-light">
+                <tr>
+                    <th>#</th>
+                    <th>Test</th>
+                    <th>Subject</th>
+                    <th>Date</th>
+                    <th>Marks</th>
+                    <th>Out Of</th>
+                    <th>%</th>
+                    <th>Result</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for m in test_marks %}
+                <tr>
+                    <td>{{ forloop.counter }}</td>
+                    <td class="fw-bold">{{ m.test.title }}</td>
+                    <td>{{ m.test.class_subject.subject.name }}</td>
+                    <td>{{ m.test.date|date:"d M Y" }}</td>
+                    <td>{{ m.marks }}</td>
+                    <td>{{ m.test.full_marks }}</td>
+                    <td>{% widthratio m.marks m.test.full_marks 100 %}%</td>
+                    <td>
+                        {% if m.marks >= m.test.pass_marks %}
+                            <span class="badge bg-success">✅ Pass</span>
+                        {% else %}
+                            <span class="badge bg-danger">❌ Fail</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+
 <!-- Subject-wise Grades Snapshot -->
 {% if subject_grades %}
 <hr class="mt-4">

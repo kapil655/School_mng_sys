@@ -1,17 +1,126 @@
-{% extends 'teachers/base.html' %}
-{% block page_title %}{% if object %}Edit{% else %}New{% endif %} Test{% endblock %}
+{% extends 'accounts/base.html' %}
+{% block title %}{% if object %}Edit{% else %}New{% endif %} Test{% endblock %}
 
-{% block teachers_content %}
-<form method="post" class="card shadow-sm p-4">
-    {% csrf_token %}
-    {% for field in form %}
-        <div class="mb-3">
-            <label class="form-label">{{ field.label }}</label>
-            {{ field }}
-            {% if field.errors %}<div class="text-danger small">{{ field.errors|striptags }}</div>{% endif %}
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-8">
+        <div class="card shadow-sm border-0 border-top border-4 border-primary">
+            <div class="card-header bg-white">
+                <h4 class="mb-0">🧪 {% if object %}Edit{% else %}Create{% endif %} Test</h4>
+                <small class="text-muted">Fill in the details for your test.</small>
+            </div>
+            <div class="card-body">
+
+                {% if form.errors %}
+                    <div class="alert alert-danger">
+                        {% for field, errors in form.errors.items %}
+                            {% for error in errors %}
+                                <div>{{ field }}: {{ error }}</div>
+                            {% endfor %}
+                        {% endfor %}
+                    </div>
+                {% endif %}
+
+                <form method="post">
+                    {% csrf_token %}
+
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Class · Subject</label>
+                        {{ form.class_subject }}
+                        {% if form.class_subject.errors %}
+                            <div class="text-danger small">{{ form.class_subject.errors|striptags }}</div>
+                        {% endif %}
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Title</label>
+                        {{ form.title }}
+                        {% if form.title.errors %}
+                            <div class="text-danger small">{{ form.title.errors|striptags }}</div>
+                        {% endif %}
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Term</label>
+                        {{ form.term }}
+                        {% if form.term.errors %}
+                            <div class="text-danger small">{{ form.term.errors|striptags }}</div>
+                        {% endif %}
+                    </div>
+
+                    <!-- 🚨 Date field shown for regular terms; hidden for Unit Test -->
+                    <div class="mb-3" id="dateField">
+                        <label class="form-label fw-bold">Date</label>
+                        {{ form.date }}
+                        {% if form.date.errors %}
+                            <div class="text-danger small">{{ form.date.errors|striptags }}</div>
+                        {% endif %}
+                    </div>
+
+                    <!-- 🚨 NEW: Unit Test specific date field (shown only when term = Unit Test) -->
+                    <div class="mb-3" id="unitTestDateField" style="display: none;">
+                        <label class="form-label fw-bold">Unit Test Date</label>
+                        <input type="date" name="unit_test_date" class="form-control"
+                               value="{{ request.POST.unit_test_date|default:'' }}">
+                        <small class="text-muted">Enter the date for this Unit Test.</small>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label fw-bold">Full Marks</label>
+                            {{ form.full_marks }}
+                            {% if form.full_marks.errors %}
+                                <div class="text-danger small">{{ form.full_marks.errors|striptags }}</div>
+                            {% endif %}
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label fw-bold">Pass Marks</label>
+                            {{ form.pass_marks }}
+                            {% if form.pass_marks.errors %}
+                                <div class="text-danger small">{{ form.pass_marks.errors|striptags }}</div>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Description</label>
+                        {{ form.description }}
+                        {% if form.description.errors %}
+                            <div class="text-danger small">{{ form.description.errors|striptags }}</div>
+                        {% endif %}
+                    </div>
+
+                    <div class="d-flex gap-2 mt-4">
+                        <button type="submit" class="btn btn-primary px-4">💾 Save Test</button>
+                        <a href="{% url 'teachers:test_list' %}" class="btn btn-secondary">Cancel</a>
+                    </div>
+                </form>
+
+            </div>
         </div>
-    {% endfor %}
-    <button class="btn btn-primary">Save</button>
-    <a class="btn btn-secondary" href="{% url 'teachers:test_list' %}">Cancel</a>
-</form>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const termField = document.getElementById('id_term');
+    const dateField = document.getElementById('dateField');
+    const unitTestDateField = document.getElementById('unitTestDateField');
+
+    function toggleDateFields() {
+        const term = termField.value;
+        if (term === 'UNIT_TEST') {
+            // Show Unit Test date, hide regular date
+            dateField.style.display = 'none';
+            unitTestDateField.style.display = 'block';
+        } else {
+            dateField.style.display = 'block';
+            unitTestDateField.style.display = 'none';
+        }
+    }
+
+    termField.addEventListener('change', toggleDateFields);
+    toggleDateFields();  // run on load
+});
+</script>
 {% endblock %}

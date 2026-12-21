@@ -1,17 +1,57 @@
-{% extends 'teachers/base.html' %}
-{% block page_title %}Enter Test Mark{% endblock %}
+{% extends 'accounts/base.html' %}
+{% block title %}Enter Test Mark{% endblock %}
 
-{% block teachers_content %}
-<form method="post" class="card shadow-sm p-4">
-    {% csrf_token %}
-    {% for field in form %}
-        <div class="mb-3">
-            <label class="form-label">{{ field.label }}</label>
-            {{ field }}
-            {% if field.errors %}<div class="text-danger small">{{ field.errors|striptags }}</div>{% endif %}
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-6">
+
+        {% if test %}
+        <div class="alert alert-info">
+            <strong>Test:</strong> {{ test.title }}<br>
+            <strong>Subject:</strong> {{ test.class_subject.subject.name }}<br>
+            <strong>Full Marks:</strong> {{ test.full_marks }} | 
+            <strong>Pass Marks:</strong> {{ test.pass_marks }}
         </div>
-    {% endfor %}
-    <button class="btn btn-primary">Save</button>
-    <a class="btn btn-secondary" href="{% url 'teachers:test_list' %}">Back</a>
-</form>
+        {% endif %}
+
+        <div class="card shadow-sm">
+            <div class="card-header bg-primary text-white">
+                <h5 class="mb-0">📝 Enter Test Mark</h5>
+            </div>
+            <div class="card-body">
+                <form method="post">
+                    {% csrf_token %}
+
+                    {% if form.errors %}
+                        <div class="alert alert-danger">
+                            {% for field, errors in form.errors.items %}
+                                {% for error in errors %}
+                                    <div>{{ field }}: {{ error }}</div>
+                                {% endfor %}
+                            {% endfor %}
+                        </div>
+                    {% endif %}
+
+                    {% for field in form %}
+                        <div class="mb-3">
+                            <label class="form-label fw-bold">{{ field.label }}</label>
+                            {{ field }}
+                            {% if field.errors %}
+                                <div class="text-danger small">{{ field.errors|striptags }}</div>
+                            {% endif %}
+                        </div>
+                    {% endfor %}
+
+                    <div class="alert alert-warning small">
+                        ℹ️ If the student already has a mark for this test, it will be **updated** (not duplicated).
+                    </div>
+
+                    <button class="btn btn-primary">💾 Save Mark</button>
+                    <a href="{% url 'teachers:test_list' %}" class="btn btn-secondary">Back to Tests</a>
+                </form>
+            </div>
+        </div>
+
+    </div>
+</div>
 {% endblock %}

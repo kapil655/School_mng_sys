@@ -3,18 +3,26 @@ from django.contrib import messages
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse_lazy
 from django.utils import timezone
-from django.views.generic import (ListView, CreateView, UpdateView, DeleteView, DetailView, View)
+from django.views.generic import (
+    ListView, CreateView, UpdateView, DeleteView, DetailView, View
+)
 
 from academics.models import ClassSubject
 from accounts.models import User
-from .models import (Teacher, Grade, Feedback, Homework, Test, TestMark,
-                     ExamMarkSubmission, ExamMark)
-from .forms import (TeacherProfileForm, GradeForm, FeedbackForm, HomeworkForm,
-                    TestForm, TestMarkForm, ExamSubmissionForm, ExamMarkForm)
+from .models import (
+    Teacher, Grade, Feedback, Homework, Test, TestMark,
+    ExamMarkSubmission, ExamMark
+)
+from .forms import (
+    TeacherProfileForm, GradeForm, FeedbackForm, HomeworkForm,
+    TestForm, TestMarkForm, ExamSubmissionForm, ExamMarkForm
+)
 
 
+# ============================================================
+# MIXINS
+# ============================================================
 class TeacherRequiredMixin(UserPassesTestMixin):
-    """Ensure the logged-in user has a Teacher profile."""
     def test_func(self):
         return self.request.user.is_authenticated and \
                getattr(self.request.user, 'role', '') == 'TEACHER' and \
@@ -29,7 +37,9 @@ def _get_teacher(request):
     return get_object_or_404(Teacher, user=request.user)
 
 
-# ---------- DASHBOARD ----------
+# ============================================================
+# DASHBOARD
+# ============================================================
 class DashboardView(LoginRequiredMixin, TeacherRequiredMixin, View):
     def get(self, request):
         t = _get_teacher(request)
@@ -44,18 +54,21 @@ class DashboardView(LoginRequiredMixin, TeacherRequiredMixin, View):
         return render(request, 'teachers/dashboard.html', ctx)
 
 
-# ---------- STUDENTS (in teacher's classes) ----------
+# ============================================================
+# STUDENTS
+# ============================================================
 class StudentListView(LoginRequiredMixin, TeacherRequiredMixin, ListView):
     model = User
     template_name = 'teachers/student_list.html'
     context_object_name = 'students'
 
     def get_queryset(self):
-        # For now: all active students (later filter by class-section through students app)
         return User.objects.filter(role='STUDENT', is_active=True).order_by('first_name')
 
 
-# ---------- CLASSES ----------
+# ============================================================
+# CLASSES
+# ============================================================
 class MyClassListView(LoginRequiredMixin, TeacherRequiredMixin, ListView):
     template_name = 'teachers/my_class_list.html'
     context_object_name = 'class_subjects'
@@ -65,14 +78,19 @@ class MyClassListView(LoginRequiredMixin, TeacherRequiredMixin, ListView):
             'class_obj', 'subject', 'academic_year')
 
 
-# ---------- GRADES ----------
+# ============================================================
+# GRADES
+# ============================================================
 class GradeListView(LoginRequiredMixin, TeacherRequiredMixin, ListView):
     template_name = 'teachers/grade_list.html'
     context_object_name = 'grades'
 
     def get_queryset(self):
-        return Grade.objects.filter(created_by=_get_teacher(self.request)).select_related(
-            'student', 'class_subject__subject', 'class_subject__class_obj')
+        return Grade.objects.filter(
+            created_by=_get_teacher(self.request)
+        ).select_related(
+            'student', 'class_subject__subject', 'class_subject__class_obj'
+        )
 
 
 class GradeCreateView(LoginRequiredMixin, TeacherRequiredMixin, CreateView):
@@ -87,9 +105,36 @@ class GradeCreateView(LoginRequiredMixin, TeacherRequiredMixin, CreateView):
         return form
 
     def form_valid(self, form):
-        form.instance.created_by = _get_teacher(self.request)
-        messages.success(self.request, "Grade saved.")
-        return super().form_valid(form)
+        instance = form.save(commit=False)
+        instance.created_by = _get_teacher(self.request)
+
+        existing = Grade.objects.filter(
+            student=instance.student,
+            class_subject=instance.class_subject,
+            term=instance.term,
+        ).first()
+
+        if existing:
+            existing.grade = instance.grade
+            existing.remarks = instance.remarks
+            existing.created_by = instance.created_by
+            existing.save()
+            messages.success(
+                self.request,
+                f"✅ Updated grade for {existing.student.get_full_name()} → {existing.grade}"
+            )
+        else:
+            instance.save()
+            messages.success(
+                self.request,
+                f"✅ Grade saved for {instance.student.get_full_name()} → {instance.grade}"
+            )
+
+        return redirect(self.success_url)
+
+    def form_invalid(self, form):
+        messages.error(self.request, f"❌ Grade could not be saved: {form.errors.as_text()}")
+        return super().form_invalid(form)
 
 
 class GradeUpdateView(LoginRequiredMixin, TeacherRequiredMixin, UpdateView):
@@ -98,20 +143,38 @@ class GradeUpdateView(LoginRequiredMixin, TeacherRequiredMixin, UpdateView):
     template_name = 'teachers/grade_form.html'
     success_url = reverse_lazy('teachers:grade_list')
 
+    def get_queryset(self):
+        return Grade.objects.filter(created_by=_get_teacher(self.request))
+
+    def get_form(self, form_class=None):
+        form = super().get_form(form_class)
+        form.fields['class_subject'].queryset = _get_teacher(self.request).assigned_classes.all()
+        return form
+
+    def form_valid(self, form):
+        messages.success(self.request, "✅ Grade updated.")
+        return super().form_valid(form)
+
 
 class GradeDeleteView(LoginRequiredMixin, TeacherRequiredMixin, DeleteView):
     model = Grade
     template_name = 'teachers/confirm_delete.html'
     success_url = reverse_lazy('teachers:grade_list')
 
+    def get_queryset(self):
+        return Grade.objects.filter(created_by=_get_teacher(self.request))
 
-# ---------- FEEDBACK ----------
+
+# ============================================================
+# FEEDBACK
+# ============================================================
 class FeedbackListView(LoginRequiredMixin, TeacherRequiredMixin, ListView):
     template_name = 'teachers/feedback_list.html'
     context_object_name = 'feedbacks'
 
     def get_queryset(self):
-        return _get_teacher(self.request).feedbacks.select_related('student', 'class_subject__subject')
+        return _get_teacher(self.request).feedbacks.select_related(
+            'student', 'class_subject__subject')
 
 
 class FeedbackCreateView(LoginRequiredMixin, TeacherRequiredMixin, CreateView):
@@ -127,7 +190,7 @@ class FeedbackCreateView(LoginRequiredMixin, TeacherRequiredMixin, CreateView):
 
     def form_valid(self, form):
         form.instance.teacher = _get_teacher(self.request)
-        messages.success(self.request, "Feedback sent.")
+        messages.success(self.request, "✅ Feedback sent.")
         return super().form_valid(form)
 
 
@@ -136,8 +199,13 @@ class FeedbackDeleteView(LoginRequiredMixin, TeacherRequiredMixin, DeleteView):
     template_name = 'teachers/confirm_delete.html'
     success_url = reverse_lazy('teachers:feedback_list')
 
+    def get_queryset(self):
+        return Feedback.objects.filter(teacher=_get_teacher(self.request))
 
-# ---------- HOMEWORK ----------
+
+# ============================================================
+# HOMEWORK
+# ============================================================
 class HomeworkListView(LoginRequiredMixin, TeacherRequiredMixin, ListView):
     template_name = 'teachers/homework_list.html'
     context_object_name = 'homeworks'
@@ -159,23 +227,8 @@ class HomeworkCreateView(LoginRequiredMixin, TeacherRequiredMixin, CreateView):
 
     def form_valid(self, form):
         form.instance.teacher = _get_teacher(self.request)
-        homework = form.save()
-        from accounts.models import User
-        from notifications.services import notify_student_and_parents
-        students = User.objects.filter(
-            role='STUDENT',
-            is_active=True,
-            student_profile__section__class_obj=homework.class_subject.class_obj,
-        )
-        for student in students:
-            notify_student_and_parents(
-                student,
-                "New homework assigned",
-                f"{homework.title} - due {homework.due_date}",
-                category='HOMEWORK',
-            )
-        messages.success(self.request, "Homework assigned.")
-        return redirect(self.success_url)
+        messages.success(self.request, "✅ Homework assigned.")
+        return super().form_valid(form)
 
 
 class HomeworkUpdateView(LoginRequiredMixin, TeacherRequiredMixin, UpdateView):
@@ -184,20 +237,30 @@ class HomeworkUpdateView(LoginRequiredMixin, TeacherRequiredMixin, UpdateView):
     template_name = 'teachers/homework_form.html'
     success_url = reverse_lazy('teachers:homework_list')
 
+    def get_queryset(self):
+        return Homework.objects.filter(teacher=_get_teacher(self.request))
+
 
 class HomeworkDeleteView(LoginRequiredMixin, TeacherRequiredMixin, DeleteView):
     model = Homework
     template_name = 'teachers/confirm_delete.html'
     success_url = reverse_lazy('teachers:homework_list')
 
+    def get_queryset(self):
+        return Homework.objects.filter(teacher=_get_teacher(self.request))
 
-# ---------- TESTS ----------
+
+# ============================================================
+# TESTS
+# ============================================================
 class TestListView(LoginRequiredMixin, TeacherRequiredMixin, ListView):
     template_name = 'teachers/test_list.html'
     context_object_name = 'tests'
 
     def get_queryset(self):
-        return _get_teacher(self.request).tests.select_related('class_subject__subject')
+        return _get_teacher(self.request).tests.select_related(
+            'class_subject__subject', 'class_subject__class_obj'
+        )
 
 
 class TestCreateView(LoginRequiredMixin, TeacherRequiredMixin, CreateView):
@@ -213,7 +276,17 @@ class TestCreateView(LoginRequiredMixin, TeacherRequiredMixin, CreateView):
 
     def form_valid(self, form):
         form.instance.teacher = _get_teacher(self.request)
-        messages.success(self.request, "Test created.")
+
+        # Unit Test date override
+        unit_test_date = self.request.POST.get('unit_test_date', '').strip()
+        if form.instance.term == Test.Term.UNIT_TEST and unit_test_date:
+            try:
+                from datetime import datetime
+                form.instance.date = datetime.strptime(unit_test_date, '%Y-%m-%d').date()
+            except (ValueError, TypeError):
+                pass
+
+        messages.success(self.request, "✅ Test created.")
         return super().form_valid(form)
 
 
@@ -223,41 +296,91 @@ class TestUpdateView(LoginRequiredMixin, TeacherRequiredMixin, UpdateView):
     template_name = 'teachers/test_form.html'
     success_url = reverse_lazy('teachers:test_list')
 
+    def get_queryset(self):
+        return Test.objects.filter(teacher=_get_teacher(self.request))
+
+    def get_form(self, form_class=None):
+        form = super().get_form(form_class)
+        form.fields['class_subject'].queryset = _get_teacher(self.request).assigned_classes.all()
+        return form
+
+    def form_valid(self, form):
+        unit_test_date = self.request.POST.get('unit_test_date', '').strip()
+        if form.instance.term == Test.Term.UNIT_TEST and unit_test_date:
+            try:
+                from datetime import datetime
+                form.instance.date = datetime.strptime(unit_test_date, '%Y-%m-%d').date()
+            except (ValueError, TypeError):
+                pass
+
+        messages.success(self.request, "✅ Test updated.")
+        return super().form_valid(form)
+
 
 class TestDeleteView(LoginRequiredMixin, TeacherRequiredMixin, DeleteView):
     model = Test
     template_name = 'teachers/confirm_delete.html'
     success_url = reverse_lazy('teachers:test_list')
 
+    def get_queryset(self):
+        return Test.objects.filter(teacher=_get_teacher(self.request))
 
-# ---------- TEST MARKS ----------
+
+# ============================================================
+# TEST MARKS
+# ============================================================
 class TestMarkListView(LoginRequiredMixin, TeacherRequiredMixin, ListView):
     template_name = 'teachers/test_mark_list.html'
     context_object_name = 'marks'
 
     def get_queryset(self):
-        return TestMark.objects.filter(test__teacher=_get_teacher(self.request)).select_related(
-            'student', 'test')
+        return TestMark.objects.filter(
+            test__teacher=_get_teacher(self.request)
+        ).select_related('student', 'test')
 
 
-class TestMarkCreateView(LoginRequiredMixin, TeacherRequiredMixin, CreateView):
-    model = TestMark
-    form_class = TestMarkForm
+class TestMarkCreateView(LoginRequiredMixin, TeacherRequiredMixin, View):
     template_name = 'teachers/test_mark_form.html'
-    success_url = reverse_lazy('teachers:test_mark_list')
 
     def dispatch(self, request, *args, **kwargs):
-        self.test = get_object_or_404(Test, pk=kwargs['test_pk'],
-                                      teacher=_get_teacher(request))
+        self.test = get_object_or_404(
+            Test, pk=kwargs['test_pk'], teacher=_get_teacher(request)
+        )
         return super().dispatch(request, *args, **kwargs)
 
-    def form_valid(self, form):
-        form.instance.test = self.test
-        messages.success(self.request, "Mark saved.")
-        return super().form_valid(form)
+    def get(self, request, *args, **kwargs):
+        form = TestMarkForm()
+        form.fields['student'].queryset = User.objects.filter(role='STUDENT', is_active=True)
+        return render(request, self.template_name, {'form': form, 'test': self.test})
+
+    def post(self, request, *args, **kwargs):
+        form = TestMarkForm(request.POST)
+        form.fields['student'].queryset = User.objects.filter(role='STUDENT', is_active=True)
+
+        if not form.is_valid():
+            return render(request, self.template_name, {'form': form, 'test': self.test})
+
+        student = form.cleaned_data['student']
+        marks   = form.cleaned_data['marks']
+        remarks = form.cleaned_data.get('remarks', '')
+
+        mark, created = TestMark.objects.update_or_create(
+            test=self.test,
+            student=student,
+            defaults={'marks': marks, 'remarks': remarks},
+        )
+
+        action = "saved" if created else "updated"
+        messages.success(
+            request,
+            f"✅ Mark {action}: {student.get_full_name()} → {marks}/{self.test.full_marks}"
+        )
+        return redirect('teachers:test_mark_add', test_pk=self.test.pk)
 
 
-# ---------- EXAM SUBMISSIONS ----------
+# ============================================================
+# EXAM SUBMISSIONS
+# ============================================================
 class ExamSubmissionListView(LoginRequiredMixin, TeacherRequiredMixin, ListView):
     template_name = 'teachers/exam_mark_list.html'
     context_object_name = 'submissions'
@@ -280,7 +403,7 @@ class ExamSubmissionCreateView(LoginRequiredMixin, TeacherRequiredMixin, CreateV
 
     def form_valid(self, form):
         form.instance.teacher = _get_teacher(self.request)
-        messages.success(self.request, "Exam submission created (DRAFT). Add marks then submit.")
+        messages.success(self.request, "✅ Exam submission created (DRAFT).")
         return super().form_valid(form)
 
 
@@ -289,20 +412,15 @@ class ExamSubmissionDetailView(LoginRequiredMixin, TeacherRequiredMixin, DetailV
     template_name = 'teachers/exam_mark_submit.html'
     context_object_name = 'submission'
 
+    def get_queryset(self):
+        return ExamMarkSubmission.objects.filter(teacher=_get_teacher(self.request))
+
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
         sub = self.object
-
-        # Students eligible: all active students — later filter by class via `students` app
         eligible = User.objects.filter(role='STUDENT', is_active=True).order_by('first_name')
-
         existing = {m.student_id: m for m in sub.marks.all()}
-        rows = []
-        for s in eligible:
-            rows.append({
-                'student': s,
-                'mark': existing.get(s.id),
-            })
+        rows = [{'student': s, 'mark': existing.get(s.id)} for s in eligible]
         ctx['rows'] = rows
         ctx['can_edit'] = sub.status in ('DRAFT', 'REJECTED')
         return ctx
@@ -336,7 +454,7 @@ class ExamSubmissionDetailView(LoginRequiredMixin, TeacherRequiredMixin, DetailV
             sub.status = ExamMarkSubmission.Status.SUBMITTED
             sub.submitted_at = timezone.now()
             sub.save()
-            messages.success(request, "Submitted to admin for result generation ✅")
+            messages.success(request, "Submitted to admin ✅")
             return redirect('teachers:exam_mark_list')
 
         return redirect('teachers:exam_mark_submit', pk=sub.pk)

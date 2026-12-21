@@ -65,7 +65,7 @@
 </div>
 
 <script>
-const CS_DATA = {{ cs_data_json|default:"[]"|safe }};
+const CS_DATA = JSON.parse('{{ cs_data_json|default:"[]"|escapejs }}');
 console.log("🚨 CS_DATA loaded:", CS_DATA.length, "entries");
 
 document.addEventListener('DOMContentLoaded', function () {
