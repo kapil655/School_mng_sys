@@ -7,7 +7,7 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import PasswordChangeForm
 from django.core.exceptions import PermissionDenied
 from django.core.serializers.json import DjangoJSONEncoder
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import Avg, Count, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -52,59 +52,75 @@ def register_view(request):
     form = RegisterForm(request.POST or None)
 
     if request.method == 'POST' and form.is_valid():
-        with transaction.atomic():
-            user = form.save()
+        try:
+            with transaction.atomic():
+                user = form.save()
 
-            # Create Profile for every user (idempotent with post_save signal)
-            profile, _ = Profile.objects.get_or_create(user=user)
+                # Create Profile for every user (idempotent with post_save signal)
+                profile, _ = Profile.objects.get_or_create(user=user)
 
-            role = user.role
+                role = user.role
 
-            if role == 'STUDENT':
-                class_obj = getattr(user, '_selected_class', None)
-                section = class_obj.sections.first() if class_obj else None
-                current_year = AcademicYear.objects.filter(is_current=True).first()
+                if role == 'STUDENT':
+                    class_obj = getattr(user, '_selected_class', None)
+                    section = class_obj.sections.first() if class_obj else None
+                    current_year = AcademicYear.objects.filter(is_current=True).first()
 
-                student, created = Student.objects.get_or_create(
-                    user=user,
-                    defaults={
-                        'section': section,
-                        'academic_year': current_year,
-                        'roll_number': f"C{user.id}R1",
-                    },
-                )
-                if not created:
-                    updated = False
-                    if section and student.section != section:
-                        student.section = section
-                        updated = True
-                    if current_year and student.academic_year != current_year:
-                        student.academic_year = current_year
-                        updated = True
-                    if updated:
-                        student.save()
+                    student, created = Student.objects.get_or_create(
+                        user=user,
+                        defaults={
+                            'section': section,
+                            'academic_year': current_year,
+                            'roll_number': f"C{user.id}R1",
+                        },
+                    )
+                    if not created:
+                        updated = False
+                        if section and student.section != section:
+                            student.section = section
+                            updated = True
+                        if current_year and student.academic_year != current_year:
+                            student.academic_year = current_year
+                            updated = True
+                        if updated:
+                            student.save()
 
-            elif role == 'TEACHER':
-                from teachers.models import Teacher
+                elif role == 'TEACHER':
+                    from teachers.models import Teacher
 
-                teacher_subject = getattr(user, '_teacher_subject', None)
-                teacher, _ = Teacher.objects.get_or_create(
-                    user=user,
-                    defaults={'employee_id': f"T-{user.id:06d}"},
-                )
-                if teacher_subject:
-                    teacher.assigned_classes.add(teacher_subject)
+                    teacher_subject = getattr(user, '_teacher_subject', None)
+                    teacher, _ = Teacher.objects.get_or_create(
+                        user=user,
+                        defaults={'employee_id': f"T-{user.id:06d}"},
+                    )
+                    if teacher_subject:
+                        teacher.assigned_classes.add(teacher_subject)
 
-            elif role == 'PARENT':
-                child = getattr(user, '_selected_child', None)
-                if child:
-                    profile.child = child
-                    profile.save()
+                elif role == 'PARENT':
+                    child = getattr(user, '_selected_child', None)
+                    if child:
+                        profile.child = child
+                        profile.save()
+        except IntegrityError:
+            form.add_error(
+                None,
+                "Could not complete registration due to a duplicate account or profile record. Please try again.",
+            )
+            return render(request, 'accounts/register.html', {
+                'form': form,
+                'cs_data_json': _build_cs_data_json(),
+            })
 
         messages.success(request, "Account created successfully! Please log in.")
         return redirect('accounts:login')
 
-    # Build ClassSubject data for teacher subject dropdown
+    return render(request, 'accounts/register.html', {
+        'form': form,
+        'cs_data_json': _build_cs_data_json(),
+    })
+
+
+def _build_cs_data_json():
     year = AcademicYear.objects.filter(is_current=True).first()
     all_cs = (
         ClassSubject.objects.filter(academic_year=year)
@@ -125,11 +141,7 @@ def register_view(request):
         }
         for cs in all_cs
     ]
-
-    return render(request, 'accounts/register.html', {
-        'form': form,
-        'cs_data_json': json.dumps(cs_data, cls=DjangoJSONEncoder),
-    })
+    return json.dumps(cs_data, cls=DjangoJSONEncoder)
 
 
 # ============================================================
