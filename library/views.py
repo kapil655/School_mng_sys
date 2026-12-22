@@ -5,15 +5,31 @@ from django.urls import reverse_lazy
 from django.contrib import messages
 from django.utils import timezone
 from django.db.models import Q
+import re
 from .models import Book, BookIssue
 from .forms import BookForm, BorrowBookForm, ReturnBookForm
 
 
+def _is_library_staff(user):
+    return user.is_superuser or user.role in (
+        'ADMIN', 'SUPER_ADMIN', 'LIBRARIAN'
+    )
+
+
+def _student_class_number(user):
+    profile = getattr(user, 'student_profile', None)
+    section = getattr(profile, 'section', None)
+    class_obj = getattr(section, 'class_obj', None)
+    if not class_obj:
+        return None
+
+    match = re.search(r'\d+', class_obj.name)
+    return match.group(0) if match else None
+
+
 class AdminLibrarianMixin(UserPassesTestMixin):
     def test_func(self):
-        return getattr(self.request.user, 'role', '') in (
-            'ADMIN', 'SUPER_ADMIN', 'LIBRARIAN'
-        ) or self.request.user.is_superuser
+        return _is_library_staff(self.request.user)
 
     def handle_no_permission(self):
         return redirect('accounts:dashboard')
@@ -41,19 +57,31 @@ class BookListView(LoginRequiredMixin, ListView):
                 Q(book_class__icontains=q)
             )
 
-        # If Admin, show all books without further filter
-        if self.request.user.role == 'ADMIN' or self.request.user.is_superuser:
+        # Admins and librarians can see the complete catalog.
+        if _is_library_staff(self.request.user):
             return queryset
 
-        # If Student/Teacher, apply class + category filters
+        # Students only see academic books for their own class and
+        # extra/other books from any class.
+        if self.request.user.role == 'STUDENT':
+            student_class = _student_class_number(self.request.user)
+            visible_books = Q(category='OTHER')
+            if student_class:
+                visible_books |= Q(
+                    category='ACADEMIC',
+                    book_class=student_class,
+                )
+            queryset = queryset.filter(visible_books)
+
+            selected_category = self.request.GET.get('category', '')
+            if selected_category in ('ACADEMIC', 'OTHER'):
+                queryset = queryset.filter(category=selected_category)
+
+            return queryset
+
+        # Teachers can choose a class and category from the catalog.
         selected_class = self.request.GET.get('class')
         selected_category = self.request.GET.get('category')
-
-        if (not selected_class
-                and hasattr(self.request.user, 'student_profile')
-                and self.request.user.student_profile.section):
-            class_name = self.request.user.student_profile.section.class_obj.name
-            selected_class = ''.join(filter(str.isdigit, class_name))
 
         if selected_class and selected_class != 'ALL':
             queryset = queryset.filter(
@@ -70,19 +98,30 @@ class BookListView(LoginRequiredMixin, ListView):
 
         # Search query — always available
         context['search_query'] = self.request.GET.get('q', '').strip()
+        context['can_manage_books'] = _is_library_staff(self.request.user)
 
-        # Filter choices — only for students/teachers
-        if self.request.user.role != 'ADMIN' and not self.request.user.is_superuser:
+        # Filter choices — only for students/teachers.
+        if not context['can_manage_books']:
+            if self.request.user.role == 'STUDENT':
+                context['category_choices'] = [
+                    ('ACADEMIC', 'Academic / Textbook'),
+                    ('OTHER', 'Extra / Other Books'),
+                ]
+                context['selected_category'] = self.request.GET.get(
+                    'category', ''
+                )
+                context['student_class'] = _student_class_number(
+                    self.request.user
+                )
+                context['show_class_filter'] = False
+                return context
+
             default_class = 'ALL'
-            if (hasattr(self.request.user, 'student_profile')
-                    and self.request.user.student_profile.section):
-                class_name = self.request.user.student_profile.section.class_obj.name
-                default_class = ''.join(filter(str.isdigit, class_name))
-
             context['class_choices'] = Book.CLASS_CHOICES
             context['category_choices'] = Book.CATEGORY_CHOICES
             context['selected_class'] = self.request.GET.get('class', default_class)
             context['selected_category'] = self.request.GET.get('category', '')
+            context['show_class_filter'] = True
 
         return context
 
