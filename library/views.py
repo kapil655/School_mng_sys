@@ -59,6 +59,9 @@ class BookListView(LoginRequiredMixin, ListView):
 
         # Admins and librarians can see the complete catalog.
         if _is_library_staff(self.request.user):
+            selected_category = self.request.GET.get('category', '')
+            if selected_category:
+                queryset = queryset.filter(category=selected_category)
             return queryset
 
         # Students only see academic books for their own class and
@@ -100,6 +103,17 @@ class BookListView(LoginRequiredMixin, ListView):
         context['search_query'] = self.request.GET.get('q', '').strip()
         context['can_manage_books'] = _is_library_staff(self.request.user)
 
+        if context['can_manage_books']:
+            context['category_choices'] = [
+                ('ACADEMIC', 'Academic / Textbook'),
+                ('OTHER', 'Extra / Other Books'),
+            ]
+            context['selected_category'] = self.request.GET.get(
+                'category', ''
+            )
+            context['show_class_filter'] = False
+            return context
+
         # Filter choices — only for students/teachers.
         if not context['can_manage_books']:
             if self.request.user.role == 'STUDENT':
@@ -134,6 +148,14 @@ class BookCreateView(LoginRequiredMixin, AdminLibrarianMixin, CreateView):
     form_class = BookForm
     template_name = 'library/book_form.html'
     success_url = reverse_lazy('library:book_list')
+
+    def get_initial(self):
+        initial = super().get_initial()
+        category = self.request.GET.get('category', '')
+        valid_categories = {value for value, _ in Book.CATEGORY_CHOICES}
+        if category in valid_categories:
+            initial['category'] = category
+        return initial
 
 
 class IssueListView(LoginRequiredMixin, AdminLibrarianMixin, ListView):

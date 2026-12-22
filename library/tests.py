@@ -108,3 +108,35 @@ class GradeTenLibraryVisibilityTests(TestCase):
         )
 
         self.assertEqual(response.status_code, 200)
+
+    def test_librarian_category_filter_and_add_book_initial_category(self):
+        librarian = User.objects.create_user(
+            email='category-librarian@example.com',
+            password='test-password',
+            first_name='Category',
+            role='LIBRARIAN',
+        )
+        self.client.force_login(librarian)
+
+        response = self.client.get(
+            f"{reverse('library:book_list')}?category=OTHER",
+            secure=True,
+            HTTP_HOST='localhost',
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            {book.pk for book in response.context['books']},
+            {self.class_ten_extra.pk, self.class_nine_extra.pk},
+        )
+        self.assertEqual(
+            [value for value, _ in response.context['category_choices']],
+            ['ACADEMIC', 'OTHER'],
+        )
+
+        response = self.client.get(
+            f"{reverse('library:book_add')}?category=OTHER",
+            secure=True,
+            HTTP_HOST='localhost',
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['form'].initial['category'], 'OTHER')
