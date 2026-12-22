@@ -10,6 +10,15 @@ from .models import Book, BookIssue
 from .forms import BookForm, BorrowBookForm, ReturnBookForm
 
 
+SORT_OPTIONS = {
+    'title': ('title', 'Title (A-Z)'),
+    'title_desc': ('-title', 'Title (Z-A)'),
+    'author': ('author', 'Author (A-Z)'),
+    'class': ('book_class', 'Class (Low-High)'),
+    'category': ('category', 'Category (A-Z)'),
+}
+
+
 def _is_library_staff(user):
     return user.is_superuser or user.role in (
         'ADMIN', 'SUPER_ADMIN', 'LIBRARIAN'
@@ -43,6 +52,11 @@ class BookListView(LoginRequiredMixin, ListView):
     template_name = 'library/book_list.html'
     context_object_name = 'books'
 
+    def _apply_sort(self, queryset):
+        sort = self.request.GET.get('sort', 'title')
+        field = SORT_OPTIONS.get(sort, SORT_OPTIONS['title'])[0]
+        return queryset.order_by(field, 'pk')
+
     def get_queryset(self):
         queryset = super().get_queryset()
 
@@ -62,7 +76,7 @@ class BookListView(LoginRequiredMixin, ListView):
             selected_category = self.request.GET.get('category', '')
             if selected_category:
                 queryset = queryset.filter(category=selected_category)
-            return queryset
+            return self._apply_sort(queryset)
 
         # Students only see academic books for their own class and
         # extra/other books from any class.
@@ -80,7 +94,7 @@ class BookListView(LoginRequiredMixin, ListView):
             if selected_category in ('ACADEMIC', 'OTHER'):
                 queryset = queryset.filter(category=selected_category)
 
-            return queryset
+            return self._apply_sort(queryset)
 
         # Teachers can choose a class and category from the catalog.
         selected_class = self.request.GET.get('class')
@@ -94,7 +108,7 @@ class BookListView(LoginRequiredMixin, ListView):
         if selected_category:
             queryset = queryset.filter(category=selected_category)
 
-        return queryset
+        return self._apply_sort(queryset)
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -102,6 +116,12 @@ class BookListView(LoginRequiredMixin, ListView):
         # Search query — always available
         context['search_query'] = self.request.GET.get('q', '').strip()
         context['can_manage_books'] = _is_library_staff(self.request.user)
+        context['sort_options'] = [
+            (value, label) for value, (_, label) in SORT_OPTIONS.items()
+        ]
+        context['selected_sort'] = self.request.GET.get('sort', 'title')
+        if context['selected_sort'] not in SORT_OPTIONS:
+            context['selected_sort'] = 'title'
 
         if context['can_manage_books']:
             context['category_choices'] = [

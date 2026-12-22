@@ -28,11 +28,27 @@
                        placeholder="Search by title, author, ISBN, or category...">
                 <button class="btn btn-primary" type="submit">Search</button>
                 {% if search_query %}
-                <a href="{% url 'library:book_list' %}" class="btn btn-outline-secondary">Clear</a>
+                <a href="?class={{ selected_class }}&category={{ selected_category }}&sort={{ selected_sort }}"
+                   class="btn btn-outline-secondary">Clear</a>
                 {% endif %}
             </div>
         </div>
-        <div class="col-md-4 text-md-end">
+        <div class="col-md-4">
+            <div class="d-flex align-items-center justify-content-md-end gap-2">
+                <label for="book-sort" class="text-muted mb-0">Sort:</label>
+                <select id="book-sort" name="sort"
+                        class="form-select form-select-sm w-auto"
+                        onchange="this.form.submit()">
+                    {% for value, label in sort_options %}
+                    <option value="{{ value }}"
+                            {% if selected_sort == value %}selected{% endif %}>
+                        {{ label }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+        </div>
+        <div class="col-md-12 text-md-end">
             {% if search_query %}
                 <small class="text-muted">
                     Found <strong>{{ books|length }}</strong>
@@ -51,14 +67,14 @@
         <ul class="nav nav-pills nav-fill p-3 border-bottom bg-light gap-2">
             <li class="nav-item">
                 <a class="nav-link {% if not selected_category %}active{% endif %} fw-bold text-dark"
-                   href="?class={{ selected_class }}&q={{ search_query|urlencode }}">
+                   href="?class={{ selected_class }}&q={{ search_query|urlencode }}&sort={{ selected_sort }}">
                     All Books
                 </a>
             </li>
             {% for value, label in category_choices %}
             <li class="nav-item">
                 <a class="nav-link {% if selected_category == value %}active{% endif %} fw-bold text-dark"
-                   href="?class={{ selected_class }}&category={{ value }}&q={{ search_query|urlencode }}">
+                   href="?class={{ selected_class }}&category={{ value }}&q={{ search_query|urlencode }}&sort={{ selected_sort }}">
                     {{ label }}
                 </a>
             </li>
@@ -72,6 +88,7 @@
             <form method="get" class="m-0">
                 <input type="hidden" name="category" value="{{ selected_category }}">
                 <input type="hidden" name="q" value="{{ search_query }}">
+                <input type="hidden" name="sort" value="{{ selected_sort }}">
                 <select name="class" class="form-select form-select-sm" onchange="this.form.submit()">
                     {% for value, label in class_choices %}
                         <option value="{{ value }}" {% if selected_class == value %}selected{% endif %}>

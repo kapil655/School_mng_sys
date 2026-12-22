@@ -92,6 +92,22 @@ class GradeTenLibraryVisibilityTests(TestCase):
             {self.class_ten_extra.pk, self.class_nine_extra.pk},
         )
 
+    def test_search_results_can_be_sorted_by_title(self):
+        _, books = self._get_books('?q=Extra&sort=title_desc')
+
+        self.assertEqual(
+            [book.title for book in books],
+            ['Class 9 Extra Story', 'Class 10 Extra Story'],
+        )
+
+    def test_invalid_sort_falls_back_to_title(self):
+        _, books = self._get_books('?q=Extra&sort=unknown')
+
+        self.assertEqual(
+            [book.title for book in books],
+            ['Class 10 Extra Story', 'Class 9 Extra Story'],
+        )
+
     def test_librarian_can_open_add_book_page(self):
         librarian = User.objects.create_user(
             email='librarian@example.com',
@@ -140,3 +156,39 @@ class GradeTenLibraryVisibilityTests(TestCase):
         )
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.context['form'].initial['category'], 'OTHER')
+
+    def test_librarian_can_add_a_book(self):
+        librarian = User.objects.create_user(
+            email='add-book-librarian@example.com',
+            password='test-password',
+            first_name='Add',
+            role='LIBRARIAN',
+        )
+        self.client.force_login(librarian)
+
+        response = self.client.post(
+            reverse('library:book_add'),
+            {
+                'title': 'Browser Added Book',
+                'author': 'Test Author',
+                'isbn': 'BROWSER-ADDED',
+                'total_copies': 3,
+                'book_class': '10',
+                'category': 'OTHER',
+            },
+            secure=True,
+            HTTP_HOST='localhost',
+        )
+
+        self.assertRedirects(
+            response,
+            reverse('library:book_list'),
+            fetch_redirect_response=False,
+        )
+        self.assertTrue(
+            Book.objects.filter(
+                title='Browser Added Book',
+                book_class='10',
+                category='OTHER',
+            ).exists()
+        )
