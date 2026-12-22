@@ -2,6 +2,7 @@
 {% block title %}Library Books{% endblock %}
 
 {% block content %}
+
 <div class="d-flex justify-content-between align-items-center mb-3">
     <h3>📚 Library Books</h3>
     {% if user.role == 'ADMIN' or user.role == 'SUPER_ADMIN' or user.is_superuser %}
@@ -11,36 +12,70 @@
     {% endif %}
 </div>
 
-<!-- 🚨 CATEGORY TABS & CLASS FILTER (Only for Students/Teachers) 🚨 -->
+<!-- 🔍 SEARCH BAR (works for all roles) -->
+<form method="get" class="card shadow-sm p-3 mb-3">
+    <input type="hidden" name="class" value="{{ selected_class }}">
+    <input type="hidden" name="category" value="{{ selected_category }}">
+
+    <div class="row g-2 align-items-center">
+        <div class="col-md-8">
+            <div class="input-group">
+                <span class="input-group-text bg-white">🔍</span>
+                <input type="text" name="q"
+                       value="{{ search_query }}"
+                       class="form-control"
+                       placeholder="Search by title, author, ISBN, or category...">
+                <button class="btn btn-primary" type="submit">Search</button>
+                {% if search_query %}
+                <a href="{% url 'library:book_list' %}" class="btn btn-outline-secondary">Clear</a>
+                {% endif %}
+            </div>
+        </div>
+        <div class="col-md-4 text-md-end">
+            {% if search_query %}
+                <small class="text-muted">
+                    Found <strong>{{ books|length }}</strong>
+                    book{{ books|length|pluralize }}
+                    for "<em>{{ search_query }}</em>"
+                </small>
+            {% endif %}
+        </div>
+    </div>
+</form>
+
+<!-- CATEGORY TABS & CLASS FILTER (Only for Students/Teachers) -->
 {% if user.role != 'ADMIN' and not user.is_superuser %}
 <div class="card shadow-sm border-0 mb-4">
     <div class="card-body p-0">
         <!-- Category Tabs -->
         <ul class="nav nav-pills nav-fill p-3 border-bottom bg-light gap-2">
             <li class="nav-item">
-                <a class="nav-link {% if not selected_category %}active{% endif %} fw-bold text-dark" 
-                   href="?class={{ selected_class }}">
+                <a class="nav-link {% if not selected_category %}active{% endif %} fw-bold text-dark"
+                   href="?class={{ selected_class }}&q={{ search_query }}">
                     All Books
                 </a>
             </li>
             {% for value, label in category_choices %}
             <li class="nav-item">
-                <a class="nav-link {% if selected_category == value %}active{% endif %} fw-bold text-dark" 
-                   href="?class={{ selected_class }}&category={{ value }}">
+                <a class="nav-link {% if selected_category == value %}active{% endif %} fw-bold text-dark"
+                   href="?class={{ selected_class }}&category={{ value }}&q={{ search_query }}">
                     {{ label }}
                 </a>
             </li>
             {% endfor %}
         </ul>
-        
+
         <!-- Class Filter -->
         <div class="p-3 d-flex align-items-center gap-3">
             <label class="fw-bold mb-0 text-muted">Filter by Class:</label>
             <form method="get" class="m-0">
                 <input type="hidden" name="category" value="{{ selected_category }}">
+                <input type="hidden" name="q" value="{{ search_query }}">
                 <select name="class" class="form-select form-select-sm" onchange="this.form.submit()">
                     {% for value, label in class_choices %}
-                        <option value="{{ value }}" {% if selected_class == value %}selected{% endif %}>{{ label }}</option>
+                        <option value="{{ value }}" {% if selected_class == value %}selected{% endif %}>
+                            {{ label }}
+                        </option>
                     {% endfor %}
                 </select>
             </form>
@@ -70,7 +105,9 @@
                 <tr>
                     <td class="fw-bold">{{ book.title }}</td>
                     <td>{{ book.author }}</td>
-                    <td><span class="badge bg-secondary">{{ book.get_book_class_display }}</span></td>
+                    <td>
+                        <span class="badge bg-secondary">{{ book.get_book_class_display }}</span>
+                    </td>
                     <td>
                         {% if book.category == 'ACADEMIC' %}
                             <span class="badge bg-primary">Academic / Textbook</span>
@@ -107,7 +144,14 @@
                 <tr>
                     <td colspan="6" class="text-center py-5 text-muted">
                         <h4>📭 No Books Found</h4>
-                        <p>No books match your search criteria.</p>
+                        {% if search_query %}
+                            <p>
+                                No books matched "<strong>{{ search_query }}</strong>".
+                                <a href="{% url 'library:book_list' %}" class="alert-link">Clear search</a>
+                            </p>
+                        {% else %}
+                            <p>No books match your search criteria.</p>
+                        {% endif %}
                     </td>
                 </tr>
                 {% endfor %}
@@ -115,4 +159,5 @@
         </table>
     </div>
 </div>
+
 {% endblock %}

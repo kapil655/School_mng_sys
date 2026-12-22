@@ -10,6 +10,12 @@
                 <form method="post" novalidate id="registerForm">
                     {% csrf_token %}
 
+                    {% if form.non_field_errors %}
+                        <div class="alert alert-danger">
+                            {{ form.non_field_errors|striptags }}
+                        </div>
+                    {% endif %}
+
                     {% for field in form %}
                         {% if field.name not in 'class_obj,elective_subject,child,teacher_class,teacher_subject' %}
                         <div class="mb-3">
@@ -25,16 +31,26 @@
                     <div id="div_id_class_obj" class="mb-3" style="display:none;">
                         <label class="form-label fw-bold">Select Class (Students Only)</label>
                         {{ form.class_obj }}
+                        {% if form.class_obj.errors %}
+                            <div class="text-danger small">{{ form.class_obj.errors|striptags }}</div>
+                        {% endif %}
                     </div>
+
                     <div id="div_id_elective_subject" class="mb-3" style="display:none;">
                         <label class="form-label fw-bold">Elective Subject (Class 9 & 10 Only)</label>
                         {{ form.elective_subject }}
+                        {% if form.elective_subject.errors %}
+                            <div class="text-danger small">{{ form.elective_subject.errors|striptags }}</div>
+                        {% endif %}
                     </div>
 
                     <!-- Parent Field -->
                     <div id="div_id_child" class="mb-3" style="display:none;">
                         <label class="form-label fw-bold">Select Your Child (Parents Only)</label>
                         {{ form.child }}
+                        {% if form.child.errors %}
+                            <div class="text-danger small">{{ form.child.errors|striptags }}</div>
+                        {% endif %}
                     </div>
 
                     <!-- Teacher Fields -->
@@ -45,6 +61,7 @@
                             <div class="text-danger small">{{ form.teacher_class.errors|striptags }}</div>
                         {% endif %}
                     </div>
+
                     <div id="div_id_teacher_subject" class="mb-3" style="display:none;">
                         <label class="form-label fw-bold">Select Subject (Teachers Only)</label>
                         {{ form.teacher_subject }}
@@ -54,7 +71,7 @@
                         <small class="text-muted">Dark = already taken by another teacher</small>
                     </div>
 
-                    <button class="btn btn-success w-100 mt-3">Register</button>
+                    <button type="submit" class="btn btn-success w-100 mt-3">Register</button>
                 </form>
                 <p class="mt-3 mb-0 text-center small">
                     Have an account? <a href="{% url 'accounts:login' %}">Login</a>
@@ -67,9 +84,10 @@
 <script>
 const CS_DATA = JSON.parse('{{ cs_data_json|default:"[]"|escapejs }}');
 console.log("🚨 CS_DATA loaded:", CS_DATA.length, "entries");
+if (CS_DATA.length > 0) console.log(" Sample CS_DATA[0]:", CS_DATA[0]);
 
 document.addEventListener('DOMContentLoaded', function () {
-    console.log("🚨 DOMContentLoaded firing...");
+    console.log(" DOMContentLoaded firing...");
 
     const roleField = document.getElementById('id_role');
     const classField = document.getElementById('id_class_obj');
@@ -91,6 +109,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     function toggleFields() {
         const role = roleField.value;
+        console.log("🚨 toggleFields role =", role);
 
         // Student
         const isStudent = role === 'STUDENT';
@@ -128,7 +147,10 @@ document.addEventListener('DOMContentLoaded', function () {
         const classId = teacherClassField.value;
         teacherSubjectField.innerHTML = '<option value="">— Select a Subject —</option>';
 
-        if (!classId) return;
+        if (!classId) {
+            console.log("🚨 No class selected yet");
+            return;
+        }
 
         const filtered = CS_DATA.filter(item => String(item.class_id) === String(classId));
         console.log("🚨 Found", filtered.length, "subjects for class", classId);
@@ -157,8 +179,12 @@ document.addEventListener('DOMContentLoaded', function () {
 
     roleField.addEventListener('change', toggleFields);
     classField.addEventListener('change', toggleFields);
-    teacherClassField.addEventListener('change', populateTeacherSubjects);
+    teacherClassField.addEventListener('change', function () {
+        console.log("🚨 teacher_class changed to", teacherClassField.value);
+        populateTeacherSubjects();
+    });
 
+    // Run once on load
     toggleFields();
 });
 </script>
