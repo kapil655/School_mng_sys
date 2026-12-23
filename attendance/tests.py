@@ -43,3 +43,5 @@ class StudentAttendanceListPermissionTests(TestCase):
         response = self.client.get(reverse('attendance:student_list'))
 
         self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Student Attendance')
+        self.assertNotContains(response, 'Overall Attendance')
