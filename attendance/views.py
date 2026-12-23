@@ -276,6 +276,9 @@ class StudentAttendanceListView(LoginRequiredMixin, View):
     template_name = 'attendance/student_attendance_list.html'
 
     def dispatch(self, request, *args, **kwargs):
+        if not request.user.is_authenticated:
+            return super().dispatch(request, *args, **kwargs)
+
         if getattr(request.user, 'role', '') not in (
             'TEACHER', 'ADMIN', 'SUPER_ADMIN', 'PRINCIPAL'
         ) and not request.user.is_superuser:

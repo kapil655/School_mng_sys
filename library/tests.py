@@ -146,7 +146,14 @@ class GradeTenLibraryVisibilityTests(TestCase):
         )
         self.assertEqual(
             [value for value, _ in response.context['category_choices']],
-            ['ACADEMIC', 'OTHER'],
+            [
+                'ACADEMIC',
+                'BIOGRAPHY',
+                'FICTION',
+                'SCIENCE',
+                'HISTORY',
+                'OTHER',
+            ],
         )
 
         response = self.client.get(

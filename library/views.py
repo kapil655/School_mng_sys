@@ -124,10 +124,7 @@ class BookListView(LoginRequiredMixin, ListView):
             context['selected_sort'] = 'title'
 
         if context['can_manage_books']:
-            context['category_choices'] = [
-                ('ACADEMIC', 'Academic / Textbook'),
-                ('OTHER', 'Extra / Other Books'),
-            ]
+            context['category_choices'] = Book.CATEGORY_CHOICES
             context['selected_category'] = self.request.GET.get(
                 'category', ''
             )

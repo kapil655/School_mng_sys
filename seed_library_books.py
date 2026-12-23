@@ -1,4 +1,5 @@
 import os
+import hashlib
 import django
 
 os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'core.settings')
@@ -174,13 +175,14 @@ def seed_library():
             skipped_count += 1
             continue
 
+        isbn = f"ISBN-{hashlib.sha256(title.encode()).hexdigest()[:12]}"
         Book.objects.create(
             title=title,
             author=author,
             book_class=book_class,
             category=category,
             total_copies=5,
-            isbn=f"ISBN-{abs(hash(title)) % 1000000:06d}",
+            isbn=isbn,
         )
         created_count += 1
 
