@@ -157,6 +157,8 @@ def dashboard(request):
         return _student_dashboard(request)
     if user.role == 'PARENT':
         return _parent_dashboard(request)
+    if user.role == 'ACCOUNTANT':
+        return redirect('fees:accountant_dashboard')
     if user.role == 'LIBRARIAN':
         return redirect('library:dashboard')
     if user.is_superuser or user.role in ('SUPER_ADMIN', 'ADMIN', 'PRINCIPAL'):

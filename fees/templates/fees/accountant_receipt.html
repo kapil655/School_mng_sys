@@ -1,0 +1,20 @@
+{% extends 'fees/accountant_base.html' %}
+{% block title %}Payment Receipt{% endblock %}
+
+{% block accountant_content %}
+<div class="card shadow-sm p-4 mx-auto" style="max-width: 650px;">
+    <div class="d-flex justify-content-between">
+        <h3>Payment Receipt</h3>
+        <button onclick="window.print()" class="btn btn-outline-secondary">Print</button>
+    </div>
+    <hr>
+    <p><strong>Receipt:</strong> {{ payment.receipt_number }}</p>
+    <p><strong>Student:</strong> {{ payment.invoice.student.get_full_name }}</p>
+    <p><strong>Fee Category:</strong> {{ payment.invoice.fee_structure.category.name }}</p>
+    <p><strong>Amount:</strong> Rs. {{ payment.amount }}</p>
+    <p><strong>Method:</strong> {{ payment.get_method_display }}</p>
+    <p><strong>Reference:</strong> {{ payment.reference|default:"—" }}</p>
+    <p><strong>Collected By:</strong> {{ payment.collected_by.get_full_name|default:"—" }}</p>
+    <p><strong>Date:</strong> {{ payment.payment_date }}</p>
+</div>
+{% endblock %}

@@ -8,6 +8,9 @@
             <div class="mb-3">
                 <label class="form-label">{{ field.label }}</label>
                 {{ field }}
+                {% if field.errors %}
+                    <div class="text-danger small">{{ field.errors|striptags }}</div>
+                {% endif %}
             </div>
         {% endfor %}
         <button type="submit" class="btn btn-success">Save Payment</button>

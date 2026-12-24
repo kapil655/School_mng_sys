@@ -1,0 +1,55 @@
+{% extends 'fees/accountant_base.html' %}
+{% block title %}{{ page_title }}{% endblock %}
+
+{% block accountant_content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h3>{{ page_title }}</h3>
+    <a href="{% url 'fees:invoice_add' %}" class="btn btn-primary">Generate Invoice</a>
+</div>
+<form method="get" class="card shadow-sm p-3 mb-3">
+    <div class="row g-2">
+        <div class="col-md-6"><input type="text" name="q" value="{{ search_query }}" class="form-control" placeholder="Search student or fee category"></div>
+        <div class="col-md-3">
+            <select name="status" class="form-select">
+                <option value="">All statuses</option>
+                <option value="UNPAID" {% if selected_status == 'UNPAID' %}selected{% endif %}>Unpaid</option>
+                <option value="PARTIAL" {% if selected_status == 'PARTIAL' %}selected{% endif %}>Partial</option>
+                <option value="PAID" {% if selected_status == 'PAID' %}selected{% endif %}>Paid</option>
+            </select>
+        </div>
+        <div class="col-md-3"><button class="btn btn-primary w-100">Filter</button></div>
+    </div>
+</form>
+<div class="card shadow-sm">
+    <div class="table-responsive">
+        <table class="table table-hover mb-0">
+            <thead><tr><th>Invoice</th><th>Student</th><th>Category</th><th>Due</th><th>Paid</th><th>Remaining</th><th>Status</th><th></th></tr></thead>
+            <tbody>
+            {% for invoice in invoices %}
+                <tr>
+                    <td>#{{ invoice.pk }}</td>
+                    <td>{{ invoice.student.get_full_name }}</td>
+                    <td>{{ invoice.fee_structure.category.name }}</td>
+                    <td>Rs. {{ invoice.amount_due }}</td>
+                    <td>Rs. {{ invoice.amount_paid }}</td>
+                    <td>Rs. {{ invoice.remaining }}</td>
+                    <td>
+                        <span class="badge {% if invoice.status == 'PAID' %}bg-success{% elif invoice.status == 'PARTIAL' %}bg-warning text-dark{% else %}bg-danger{% endif %}">
+                            {{ invoice.get_status_display }}
+                        </span>
+                    </td>
+                    <td>
+                        {% if invoice.status != 'PAID' %}
+                            <a href="{% url 'fees:record_payment' invoice.pk %}" class="btn btn-sm btn-success">Collect</a>
+                        {% endif %}
+                    </td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="8" class="text-center text-muted py-4">No invoices found.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% include 'fees/accountant_pagination.html' %}
+{% endblock %}

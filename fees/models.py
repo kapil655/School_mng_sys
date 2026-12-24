@@ -1,3 +1,6 @@
+from decimal import Decimal
+import uuid
+
 from django.db import models
 from django.utils import timezone
 from academics.models import Class, AcademicYear
@@ -129,10 +132,194 @@ class Invoice(models.Model):
 
 
 class Payment(models.Model):
+    class Method(models.TextChoices):
+        CASH = 'CASH', 'Cash'
+        BANK = 'BANK', 'Bank Transfer'
+        CARD = 'CARD', 'Card'
+        MOBILE = 'MOBILE', 'Mobile Payment'
+
     invoice      = models.ForeignKey(Invoice, on_delete=models.CASCADE, related_name='payments')
     amount       = models.DecimalField(max_digits=10, decimal_places=2)
     payment_date = models.DateTimeField(default=timezone.now)
     reference    = models.CharField(max_length=100, blank=True)
+    receipt_number = models.CharField(max_length=40, unique=True, null=True, blank=True)
+    method = models.CharField(max_length=10, choices=Method.choices, default=Method.CASH)
+    collected_by = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='collected_fee_payments',
+    )
 
     def __str__(self):
         return f"Payment of {self.amount} for Invoice #{self.invoice.id}"
+
+    def save(self, *args, **kwargs):
+        if not self.receipt_number:
+            self.receipt_number = f"PAY-{uuid.uuid4().hex[:12]}"
+        super().save(*args, **kwargs)
+
+
+class StaffSalary(models.Model):
+    class Status(models.TextChoices):
+        PENDING = 'PENDING', 'Pending'
+        PAID = 'PAID', 'Paid'
+
+    staff = models.ForeignKey(
+        User, on_delete=models.CASCADE,
+        limit_choices_to={'role__in': ['TEACHER', 'ACCOUNTANT', 'LIBRARIAN']},
+        related_name='salary_records',
+    )
+    month = models.DateField(help_text='Use the first day of the salary month.')
+    basic_salary = models.DecimalField(max_digits=10, decimal_places=2)
+    allowances = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    deductions = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
+    payment_date = models.DateField(null=True, blank=True)
+    reference = models.CharField(max_length=100, blank=True)
+    notes = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ('staff', 'month')
+        ordering = ['-month', 'staff__first_name']
+
+    @property
+    def net_salary(self):
+        return max(
+            Decimal('0'),
+            self.basic_salary + self.allowances - self.deductions,
+        )
+
+    def __str__(self):
+        return f"{self.staff.get_full_name()} - {self.month:%B %Y}"
+
+
+class Expense(models.Model):
+    category = models.CharField(max_length=100)
+    description = models.TextField()
+    amount = models.DecimalField(max_digits=10, decimal_places=2)
+    expense_date = models.DateField(default=timezone.localdate)
+    reference = models.CharField(max_length=100, blank=True)
+    paid_to = models.CharField(max_length=150, blank=True)
+    created_by = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='recorded_expenses',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-expense_date', '-created_at']
+
+    def __str__(self):
+        return f"{self.category} - Rs. {self.amount}"
+
+
+class Income(models.Model):
+    source = models.CharField(max_length=100)
+    description = models.TextField(blank=True)
+    amount = models.DecimalField(max_digits=10, decimal_places=2)
+    income_date = models.DateField(default=timezone.localdate)
+    reference = models.CharField(max_length=100, blank=True)
+    created_by = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='recorded_income',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-income_date', '-created_at']
+
+    def __str__(self):
+        return f"{self.source} - Rs. {self.amount}"
+
+
+class Fine(models.Model):
+    class Status(models.TextChoices):
+        PENDING = 'PENDING', 'Pending'
+        PAID = 'PAID', 'Paid'
+        WAIVED = 'WAIVED', 'Waived'
+
+    student = models.ForeignKey(
+        User, on_delete=models.CASCADE,
+        limit_choices_to={'role': 'STUDENT'},
+        related_name='school_fines',
+    )
+    reason = models.CharField(max_length=150)
+    amount = models.DecimalField(max_digits=10, decimal_places=2)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
+    fine_date = models.DateField(default=timezone.localdate)
+    paid_date = models.DateField(null=True, blank=True)
+    reference = models.CharField(max_length=100, blank=True)
+    notes = models.TextField(blank=True)
+    created_by = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='created_school_fines',
+    )
+
+    class Meta:
+        ordering = ['-fine_date', '-pk']
+
+    def __str__(self):
+        return f"{self.student.get_full_name()} - {self.reason}"
+
+
+class FeeDiscount(models.Model):
+    class DiscountType(models.TextChoices):
+        SCHOLARSHIP = 'SCHOLARSHIP', 'Scholarship'
+        DISCOUNT = 'DISCOUNT', 'Discount'
+
+    invoice = models.ForeignKey(
+        Invoice, on_delete=models.CASCADE, related_name='discounts'
+    )
+    discount_type = models.CharField(
+        max_length=12, choices=DiscountType.choices,
+        default=DiscountType.DISCOUNT,
+    )
+    amount = models.DecimalField(max_digits=10, decimal_places=2)
+    reason = models.CharField(max_length=255)
+    approved_by = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='approved_fee_discounts',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"{self.get_discount_type_display()} - Rs. {self.amount}"
+
+
+class Supplier(models.Model):
+    name = models.CharField(max_length=150)
+    contact_person = models.CharField(max_length=100, blank=True)
+    phone = models.CharField(max_length=20, blank=True)
+    email = models.EmailField(blank=True)
+    address = models.TextField(blank=True)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['name']
+
+    def __str__(self):
+        return self.name
+
+
+class Budget(models.Model):
+    name = models.CharField(max_length=150)
+    fiscal_year = models.CharField(max_length=20)
+    category = models.CharField(max_length=100)
+    allocated_amount = models.DecimalField(max_digits=12, decimal_places=2)
+    spent_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    notes = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    @property
+    def remaining_amount(self):
+        return max(Decimal('0'), self.allocated_amount - self.spent_amount)
+
+    def __str__(self):
+        return f"{self.name} - {self.fiscal_year}"

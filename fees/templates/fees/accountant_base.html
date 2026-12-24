@@ -1,0 +1,66 @@
+{% extends 'accounts/base.html' %}
+
+{% block content %}
+<div class="row g-4">
+    <aside class="col-lg-3">
+        <div class="card shadow-sm border-0 sticky-top" style="top: 1rem;">
+            <div class="card-header bg-dark text-white">
+                <h5 class="mb-0">Accountant Panel</h5>
+            </div>
+            <div class="list-group list-group-flush">
+                <a class="list-group-item list-group-item-action" href="{% url 'fees:accountant_dashboard' %}">
+                    Dashboard
+                </a>
+                <div class="list-group-item bg-light fw-bold small text-uppercase">Fees</div>
+                <a class="list-group-item list-group-item-action" href="{% url 'fees:student_fees' %}">
+                    Student Fee Management
+                </a>
+                <a class="list-group-item list-group-item-action" href="{% url 'fees:fee_collection' %}">
+                    Fee Collection
+                </a>
+                <a class="list-group-item list-group-item-action" href="{% url 'fees:pending_fees' %}">
+                    Pending Fees
+                </a>
+                <a class="list-group-item list-group-item-action" href="{% url 'fees:admission_fees' %}">
+                    Admission Fees
+                </a>
+                <div class="list-group-item bg-light fw-bold small text-uppercase">Finance</div>
+                <a class="list-group-item list-group-item-action" href="{% url 'fees:salary_list' %}">
+                    Staff Salary Management
+                </a>
+                <a class="list-group-item list-group-item-action" href="{% url 'fees:expense_list' %}">
+                    Expense Management
+                </a>
+                <a class="list-group-item list-group-item-action" href="{% url 'fees:income_list' %}">
+                    Income Management
+                </a>
+                <a class="list-group-item list-group-item-action" href="{% url 'fees:fine_list' %}">
+                    Fine Management
+                </a>
+                <a class="list-group-item list-group-item-action" href="{% url 'fees:discount_list' %}">
+                    Scholarship & Discounts
+                </a>
+                <a class="list-group-item list-group-item-action" href="{% url 'fees:payment_history' %}">
+                    Payment History
+                </a>
+                <a class="list-group-item list-group-item-action" href="{% url 'fees:supplier_list' %}">
+                    Supplier Management
+                </a>
+                <a class="list-group-item list-group-item-action" href="{% url 'fees:budget_list' %}">
+                    Budget Management
+                </a>
+                <div class="list-group-item bg-light fw-bold small text-uppercase">Other</div>
+                <a class="list-group-item list-group-item-action" href="{% url 'fees:reports' %}">
+                    Financial Reports
+                </a>
+                <a class="list-group-item list-group-item-action" href="{% url 'fees:accountant_profile' %}">
+                    My Profile
+                </a>
+            </div>
+        </div>
+    </aside>
+    <main class="col-lg-9">
+        {% block accountant_content %}{% endblock %}
+    </main>
+</div>
+{% endblock %}
