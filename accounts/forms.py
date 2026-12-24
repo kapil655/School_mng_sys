@@ -91,7 +91,7 @@ class RegisterForm(forms.ModelForm):
             ]
 
         # Populate teacher_subject queryset based on POST data (if any)
-        year = AcademicYear.objects.filter(is_current=True).first()
+        year = AcademicYear.get_current()
         cs_qs = ClassSubject.objects.filter(
             academic_year=year
         ).select_related('class_obj', 'subject').order_by('class_obj__order', 'subject__name')

@@ -155,7 +155,7 @@ def student_report_card(request, student_id):
     if not allowed:
         raise PermissionDenied
 
-    year = student.academic_year or AcademicYear.objects.filter(is_current=True).first()
+    year = student.academic_year or AcademicYear.get_current()
     results = Result.objects.filter(
         student=student.user,
         is_published=True,

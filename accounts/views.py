@@ -64,7 +64,7 @@ def register_view(request):
                 if role == 'STUDENT':
                     class_obj = getattr(user, '_selected_class', None)
                     section = class_obj.sections.first() if class_obj else None
-                    current_year = AcademicYear.objects.filter(is_current=True).first()
+                    current_year = AcademicYear.get_current()
 
                     student, created = Student.objects.get_or_create(
                         user=user,
@@ -121,7 +121,7 @@ def register_view(request):
 
 
 def _build_cs_data_json():
-    year = AcademicYear.objects.filter(is_current=True).first()
+    year = AcademicYear.get_current()
     all_cs = (
         ClassSubject.objects.filter(academic_year=year)
         .select_related('class_obj', 'subject')
@@ -174,7 +174,7 @@ def _admin_dashboard(request):
     from teachers.models import ExamMarkSubmission, Teacher
 
     today = timezone.localdate()
-    current_year = AcademicYear.objects.filter(is_current=True).first()
+    current_year = AcademicYear.get_current()
 
     total_students = Student.objects.filter(user__is_active=True).count()
     total_teachers = Teacher.objects.count()
@@ -347,7 +347,7 @@ def parent_dashboard(request):
     student_profile = getattr(child, 'student_profile', None)
     section = student_profile.section if student_profile else None
     class_obj = section.class_obj if section else None
-    current_year = AcademicYear.objects.filter(is_current=True).first()
+    current_year = AcademicYear.get_current()
 
     att_records = StudentAttendance.objects.filter(student=child).order_by('-date')
     att_total = att_records.count()
@@ -631,7 +631,7 @@ def parent_homework(request):
         messages.error(request, "No child linked.")
         return redirect('accounts:parent_dashboard')
     student_profile = getattr(child, 'student_profile', None)
-    current_year = AcademicYear.objects.filter(is_current=True).first()
+    current_year = AcademicYear.get_current()
     class_subjects = ClassSubject.objects.filter(
         class_obj=student_profile.section.class_obj if student_profile and student_profile.section else None,
         academic_year=current_year
@@ -747,7 +747,7 @@ def public_home(request):
     from notices.models import Notice
     from teachers.models import Teacher
 
-    current_year = AcademicYear.objects.filter(is_current=True).first()
+    current_year = AcademicYear.get_current()
 
     classes = Class.objects.prefetch_related('sections').order_by('order', 'name')
     subjects = Subject.objects.all().order_by('name')

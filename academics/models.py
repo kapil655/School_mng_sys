@@ -1,4 +1,7 @@
-from django.db import models
+from datetime import timedelta
+
+from django.db import models, transaction
+from django.utils import timezone
 from django.core.validators import MinValueValidator, MaxValueValidator
 
 
@@ -16,6 +19,51 @@ class AcademicYear(models.Model):
 
     def __str__(self):
         return self.name
+
+    @classmethod
+    def get_current(cls, today=None):
+        today = today or timezone.localdate()
+
+        current = cls.objects.filter(
+            start_date__lte=today,
+            end_date__gte=today,
+        ).order_by('-start_date').first()
+        if current:
+            cls.objects.exclude(pk=current.pk).update(is_current=False)
+            if not current.is_current:
+                cls.objects.filter(pk=current.pk).update(is_current=True)
+                current.is_current = True
+            return current
+
+        with transaction.atomic():
+            latest = cls.objects.select_for_update().filter(
+                end_date__lt=today
+            ).order_by('-end_date').first()
+
+            if not latest:
+                return cls.objects.filter(is_current=True).first()
+
+            while latest.end_date < today:
+                next_start = latest.end_date + timedelta(days=1)
+                next_end = next_start.replace(
+                    year=next_start.year + 1
+                ) - timedelta(days=1)
+                name = f"{next_start.year}-{next_end.year}"
+
+                next_year, _ = cls.objects.get_or_create(
+                    name=name,
+                    defaults={
+                        'start_date': next_start,
+                        'end_date': next_end,
+                        'is_current': True,
+                    },
+                )
+                latest = next_year
+
+            cls.objects.exclude(pk=latest.pk).update(is_current=False)
+            cls.objects.filter(pk=latest.pk).update(is_current=True)
+            latest.is_current = True
+            return latest
 
     def save(self, *args, **kwargs):
         if self.is_current:

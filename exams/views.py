@@ -272,7 +272,7 @@ class StudentReportCardView(LoginRequiredMixin, StudentRequiredMixin, View):
     template_name = 'exams/report_card.html'
 
     def get(self, request):
-        year = AcademicYear.objects.filter(is_current=True).first()
+        year = AcademicYear.get_current()
 
         results = Result.objects.filter(
             student=request.user,

@@ -33,7 +33,7 @@ class AcademicsDashboardView(LoginRequiredMixin, TemplateView):
         ctx['total_sections'] = Section.objects.count()
         ctx['total_subjects'] = Subject.objects.count()
         ctx['total_mappings'] = ClassSubject.objects.count()
-        ctx['current_year']   = AcademicYear.objects.filter(is_current=True).first()
+        ctx['current_year']   = AcademicYear.get_current()
         return ctx
 
 

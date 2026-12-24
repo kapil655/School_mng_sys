@@ -40,7 +40,7 @@ def _ensure_role_profile(user):
 
         selected_class = getattr(user, '_selected_class', None)
         selected_elective = getattr(user, '_selected_elective', None)
-        current_year = AcademicYear.objects.filter(is_current=True).first()
+        current_year = AcademicYear.get_current()
 
         if selected_class and current_year:
             default_section = Section.objects.filter(class_obj=selected_class).first()

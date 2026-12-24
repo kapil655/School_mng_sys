@@ -20,7 +20,7 @@ class AdminRequiredMixin(UserPassesTestMixin):
 
 
 def _current_year():
-    return AcademicYear.objects.filter(is_current=True).first()
+    return AcademicYear.get_current()
 
 
 # ============================================================

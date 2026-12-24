@@ -27,6 +27,6 @@ class PeriodForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         # Default to current academic year
-        current_year = AcademicYear.objects.filter(is_current=True).first()
+        current_year = AcademicYear.get_current()
         if current_year:
             self.fields['academic_year'].initial = current_year
