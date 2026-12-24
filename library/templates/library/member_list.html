@@ -1,0 +1,59 @@
+{% extends 'library/librarian_base.html' %}
+{% block title %}Library Members{% endblock %}
+
+{% block library_content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h3>Library Members</h3>
+    <a href="{% url 'library:member_add' %}" class="btn btn-primary">Register Member</a>
+</div>
+<form method="get" class="card shadow-sm p-3 mb-3">
+    <div class="row g-2">
+        <div class="col-md-5"><input type="text" name="q" value="{{ selected.q }}" class="form-control" placeholder="Search name, email, or phone"></div>
+        <div class="col-md-3">
+            <select name="role" class="form-select">
+                <option value="">All roles</option>
+                <option value="STUDENT" {% if selected.role == 'STUDENT' %}selected{% endif %}>Student</option>
+                <option value="TEACHER" {% if selected.role == 'TEACHER' %}selected{% endif %}>Teacher</option>
+            </select>
+        </div>
+        <div class="col-md-2">
+            <select name="active" class="form-select">
+                <option value="">Any status</option>
+                <option value="1" {% if selected.active == '1' %}selected{% endif %}>Active</option>
+                <option value="0" {% if selected.active == '0' %}selected{% endif %}>Inactive</option>
+            </select>
+        </div>
+        <div class="col-md-2"><button class="btn btn-primary w-100">Search</button></div>
+    </div>
+</form>
+<div class="card shadow-sm">
+    <div class="table-responsive">
+        <table class="table table-hover mb-0">
+            <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th></th></tr></thead>
+            <tbody>
+            {% for member in members %}
+                <tr>
+                    <td>{{ member.get_full_name }}</td>
+                    <td>{{ member.email }}</td>
+                    <td>{{ member.get_role_display }}</td>
+                    <td>{% if member.is_active %}<span class="badge bg-success">Active</span>{% else %}<span class="badge bg-secondary">Inactive</span>{% endif %}</td>
+                    <td class="text-end">
+                        <a href="{% url 'library:member_detail' member.pk %}" class="btn btn-sm btn-outline-primary">Profile</a>
+                        <a href="{% url 'library:member_edit' member.pk %}" class="btn btn-sm btn-outline-secondary">Edit</a>
+                        <form method="post" action="{% url 'library:member_toggle' member.pk %}" class="d-inline">
+                            {% csrf_token %}
+                            <button class="btn btn-sm {% if member.is_active %}btn-outline-danger{% else %}btn-outline-success{% endif %}">
+                                {% if member.is_active %}Deactivate{% else %}Activate{% endif %}
+                            </button>
+                        </form>
+                    </td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="5" class="text-center text-muted py-4">No members found.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% include 'library/pagination.html' %}
+{% endblock %}

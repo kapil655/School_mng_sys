@@ -1,0 +1,20 @@
+{% extends 'library/librarian_base.html' %}
+{% block title %}Issue Receipt{% endblock %}
+
+{% block library_content %}
+<div class="card shadow-sm p-4 mx-auto" style="max-width: 650px;">
+    <div class="d-flex justify-content-between">
+        <h3>Library Issue Receipt</h3>
+        <button onclick="window.print()" class="btn btn-outline-secondary">Print</button>
+    </div>
+    <hr>
+    <p><strong>Receipt:</strong> {{ issue.receipt_number }}</p>
+    <p><strong>Member:</strong> {{ issue.student.get_full_name }}</p>
+    <p><strong>Book:</strong> {{ issue.book.title }}</p>
+    <p><strong>Issue Date:</strong> {{ issue.issue_date }}</p>
+    <p><strong>Due Date:</strong> {{ issue.due_date }}</p>
+    <p><strong>Status:</strong> {{ issue.get_status_display }}</p>
+    {% if issue.return_date %}<p><strong>Return Date:</strong> {{ issue.return_date }}</p>{% endif %}
+    <p><strong>Processed By:</strong> {{ issue.processed_by.get_full_name }}</p>
+</div>
+{% endblock %}

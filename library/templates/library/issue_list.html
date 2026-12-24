@@ -1,11 +1,43 @@
-{% extends 'accounts/base.html' %}
+{% extends 'library/librarian_base.html' %}
 {% block title %}Issued Books Log{% endblock %}
 
-{% block content %}
+{% block library_content %}
 <div class="d-flex justify-content-between align-items-center mb-3">
     <h3>📖 Issued Books Log (Admin)</h3>
-    <a href="{% url 'library:book_list' %}" class="btn btn-outline-primary btn-sm">← Back to Catalog</a>
+    <a href="{% url 'library:issue_book' %}" class="btn btn-primary btn-sm">Issue Book</a>
 </div>
+
+<form method="get" class="card shadow-sm p-3 mb-3">
+    <div class="row g-2">
+        <div class="col-md-3">
+            <select name="status" class="form-select">
+                <option value="">All statuses</option>
+                {% for value,label in statuses %}
+                    <option value="{{ value }}" {% if selected.status == value %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-3">
+            <select name="member" class="form-select">
+                <option value="">All members</option>
+                {% for member in members %}
+                    <option value="{{ member.pk }}" {% if selected.member == member.pk|stringformat:'s' %}selected{% endif %}>{{ member.get_full_name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-3">
+            <select name="book" class="form-select">
+                <option value="">All books</option>
+                {% for book in books %}
+                    <option value="{{ book.pk }}" {% if selected.book == book.pk|stringformat:'s' %}selected{% endif %}>{{ book.title }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-3"><button class="btn btn-primary w-100">Filter</button></div>
+        <div class="col-md-3"><input type="date" name="from" value="{{ selected.from }}" class="form-control"></div>
+        <div class="col-md-3"><input type="date" name="to" value="{{ selected.to }}" class="form-control"></div>
+    </div>
+</form>
 
 <table class="table table-striped bg-white shadow-sm">
     <thead class="table-light">
@@ -47,4 +79,5 @@
         {% endfor %}
     </tbody>
 </table>
+{% include 'library/pagination.html' %}
 {% endblock %}

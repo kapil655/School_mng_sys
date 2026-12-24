@@ -42,6 +42,9 @@
             {% elif user.role == 'PARENT' %}
                 <a class="btn btn-sm btn-outline-light" href="{% url 'accounts:parent_dashboard' %}">Parent Portal</a>
 
+            {% elif user.role == 'LIBRARIAN' %}
+                <a class="btn btn-sm btn-outline-light" href="{% url 'library:dashboard' %}">Library</a>
+
             {% elif user.role == 'ADMIN' or user.role == 'SUPER_ADMIN' or user.role == 'PRINCIPAL' or user.is_superuser %}
                 <a class="btn btn-sm btn-outline-light" href="{% url 'attendance:dashboard' %}">Attendance</a>
                 <a class="btn btn-sm btn-outline-light" href="{% url 'exams:admin_dashboard' %}">Exams</a>

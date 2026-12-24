@@ -1,9 +1,11 @@
+from datetime import date, timedelta
+
 from django.test import TestCase
 from django.urls import reverse
 
 from academics.models import Class, Section
 from accounts.models import User
-from .models import Book
+from .models import Book, BookIssue, FinePayment
 
 
 class GradeTenLibraryVisibilityTests(TestCase):
@@ -198,4 +200,137 @@ class GradeTenLibraryVisibilityTests(TestCase):
                 book_class='10',
                 category='OTHER',
             ).exists()
+        )
+
+
+class LibrarianDashboardWorkflowTests(TestCase):
+    def setUp(self):
+        self.librarian = User.objects.create_user(
+            email='dashboard-librarian@example.com',
+            password='test-password',
+            first_name='Library',
+            role='LIBRARIAN',
+        )
+        self.student = User.objects.create_user(
+            email='library-member@example.com',
+            password='test-password',
+            first_name='Library',
+            last_name='Member',
+            role='STUDENT',
+        )
+        self.book = Book.objects.create(
+            title='Dashboard Book',
+            author='Test Author',
+            isbn='DASH-001',
+            total_copies=2,
+            category='OTHER',
+        )
+
+    def test_librarian_dashboard_uses_database_statistics(self):
+        BookIssue.objects.create(
+            book=self.book,
+            student=self.student,
+            phone_number='9800000000',
+            issue_date=date(2026, 12, 1),
+            due_date=date(2026, 12, 10),
+            status=BookIssue.Status.ISSUED,
+        )
+        self.book.available_copies = 1
+        self.book.save(update_fields=['available_copies'])
+
+        self.client.force_login(self.librarian)
+        response = self.client.get(
+            reverse('library:dashboard'),
+            secure=True,
+            HTTP_HOST='localhost',
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['total_books'], 1)
+        self.assertEqual(response.context['available_books'], 1)
+        self.assertEqual(response.context['issued_books'], 1)
+        self.assertEqual(response.context['total_members'], 1)
+
+    def test_issue_and_return_update_inventory_and_fine(self):
+        self.client.force_login(self.librarian)
+        issue_date = date(2026, 12, 1)
+        due_date = issue_date + timedelta(days=7)
+        response = self.client.post(
+            reverse('library:issue_book'),
+            {
+                'student': self.student.pk,
+                'book': self.book.pk,
+                'phone_number': '9800000000',
+                'issue_date': issue_date.isoformat(),
+                'due_date': due_date.isoformat(),
+            },
+            secure=True,
+            HTTP_HOST='localhost',
+        )
+
+        issue = BookIssue.objects.get(student=self.student)
+        self.assertEqual(response.status_code, 302)
+        self.book.refresh_from_db()
+        self.assertEqual(self.book.available_copies, 1)
+
+        response = self.client.post(
+            reverse('library:book_return', args=[issue.pk]),
+            {
+                'return_date': (due_date + timedelta(days=2)).isoformat(),
+                'condition': BookIssue.Status.RETURNED,
+                'condition_notes': '',
+            },
+            secure=True,
+            HTTP_HOST='localhost',
+        )
+
+        issue.refresh_from_db()
+        self.book.refresh_from_db()
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(issue.status, BookIssue.Status.RETURNED)
+        self.assertEqual(issue.fine_amount, 20)
+        self.assertEqual(self.book.available_copies, 2)
+
+    def test_fine_payment_does_not_duplicate_charges(self):
+        issue = BookIssue.objects.create(
+            book=self.book,
+            student=self.student,
+            phone_number='9800000000',
+            issue_date=date(2026, 12, 1),
+            due_date=date(2026, 12, 5),
+            return_date=date(2026, 12, 7),
+            status=BookIssue.Status.RETURNED,
+            fine_amount=20,
+        )
+        self.client.force_login(self.librarian)
+
+        for amount in ('10.00', '10.00'):
+            response = self.client.post(
+                reverse('library:fine_pay', args=[issue.pk]),
+                {
+                    'amount': amount,
+                    'status': FinePayment.Status.PAID,
+                    'method': FinePayment.Method.CASH,
+                    'notes': '',
+                },
+                secure=True,
+                HTTP_HOST='localhost',
+            )
+            self.assertEqual(response.status_code, 302)
+
+        self.assertEqual(issue.payments.count(), 2)
+        self.assertEqual(issue.fine_remaining, 0)
+        self.assertEqual(issue.fine_status, 'PAID')
+
+    def test_student_cannot_open_librarian_dashboard(self):
+        self.client.force_login(self.student)
+        response = self.client.get(
+            reverse('library:dashboard'),
+            secure=True,
+            HTTP_HOST='localhost',
+        )
+        self.assertRedirects(
+            response,
+            reverse('accounts:dashboard'),
+            fetch_redirect_response=False,
         )

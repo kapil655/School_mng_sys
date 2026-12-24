@@ -1,0 +1,19 @@
+{% extends 'library/librarian_base.html' %}
+{% block title %}Fine Receipt{% endblock %}
+
+{% block library_content %}
+<div class="card shadow-sm p-4 mx-auto" style="max-width: 650px;">
+    <div class="d-flex justify-content-between">
+        <h3>Fine Receipt</h3>
+        <button onclick="window.print()" class="btn btn-outline-secondary">Print</button>
+    </div>
+    <hr>
+    <p><strong>Receipt:</strong> {{ payment.receipt_number }}</p>
+    <p><strong>Member:</strong> {{ payment.issue.student.get_full_name }}</p>
+    <p><strong>Book:</strong> {{ payment.issue.book.title }}</p>
+    <p><strong>Amount:</strong> Rs. {{ payment.amount }}</p>
+    <p><strong>Status:</strong> {{ payment.get_status_display }}</p>
+    <p><strong>Method:</strong> {{ payment.get_method_display }}</p>
+    <p><strong>Date:</strong> {{ payment.paid_at }}</p>
+</div>
+{% endblock %}

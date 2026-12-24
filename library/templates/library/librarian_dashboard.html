@@ -1,0 +1,138 @@
+{% extends 'library/librarian_base.html' %}
+{% block title %}Librarian Dashboard{% endblock %}
+
+{% block library_content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h3 class="mb-1">Librarian Dashboard</h3>
+        <small class="text-muted">Library overview for {{ today }}</small>
+    </div>
+    <a href="{% url 'library:issue_book' %}" class="btn btn-primary">Issue a Book</a>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-sm-6 col-xl-4">
+        <a href="{% url 'library:book_list' %}" class="card shadow-sm text-decoration-none h-100">
+            <div class="card-body"><h3 class="text-primary">{{ total_books }}</h3><span>Total Books</span></div>
+        </a>
+    </div>
+    <div class="col-sm-6 col-xl-4">
+        <a href="{% url 'library:book_list' %}" class="card shadow-sm text-decoration-none h-100">
+            <div class="card-body"><h3 class="text-success">{{ available_books }}</h3><span>Available Copies</span></div>
+        </a>
+    </div>
+    <div class="col-sm-6 col-xl-4">
+        <a href="{% url 'library:issue_list' %}?status=ISSUED" class="card shadow-sm text-decoration-none h-100">
+            <div class="card-body"><h3 class="text-warning">{{ issued_books }}</h3><span>Issued Books</span></div>
+        </a>
+    </div>
+    <div class="col-sm-6 col-xl-4">
+        <a href="{% url 'library:member_list' %}" class="card shadow-sm text-decoration-none h-100">
+            <div class="card-body"><h3 class="text-info">{{ total_members }}</h3><span>Total Members</span></div>
+        </a>
+    </div>
+    <div class="col-sm-6 col-xl-4">
+        <a href="{% url 'library:issue_list' %}?status=ISSUED" class="card shadow-sm text-decoration-none h-100">
+            <div class="card-body"><h3 class="text-danger">{{ overdue_books }}</h3><span>Overdue Books</span></div>
+        </a>
+    </div>
+    <div class="col-sm-6 col-xl-4">
+        <a href="{% url 'library:fine_list' %}?status=PENDING" class="card shadow-sm text-decoration-none h-100">
+            <div class="card-body"><h3 class="text-secondary">Rs. {{ pending_fines }}</h3><span>Pending Fines</span></div>
+        </a>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-3"><a class="btn btn-outline-primary w-100" href="{% url 'library:book_add' %}">Add Book</a></div>
+    <div class="col-md-3"><a class="btn btn-outline-success w-100" href="{% url 'library:issue_book' %}">Issue Book</a></div>
+    <div class="col-md-3"><a class="btn btn-outline-warning w-100" href="{% url 'library:member_add' %}">Register Member</a></div>
+    <div class="col-md-3"><a class="btn btn-outline-secondary w-100" href="{% url 'library:reports' %}">View Reports</a></div>
+</div>
+
+<div class="row g-4">
+    <div class="col-xl-7">
+        <div class="card shadow-sm mb-4">
+            <div class="card-header bg-white"><strong>Recent Transactions</strong></div>
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead><tr><th>Book</th><th>Member</th><th>Due</th><th>Status</th></tr></thead>
+                    <tbody>
+                    {% for issue in recent_transactions %}
+                        <tr>
+                            <td>{{ issue.book.title }}</td>
+                            <td>{{ issue.student.get_full_name }}</td>
+                            <td>{{ issue.due_date }}</td>
+                            <td><span class="badge bg-secondary">{{ issue.get_status_display }}</span></td>
+                        </tr>
+                    {% empty %}
+                        <tr><td colspan="4" class="text-center text-muted py-4">No transactions yet.</td></tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        <div class="card shadow-sm">
+            <div class="card-header bg-white"><strong>Overdue Books</strong></div>
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead><tr><th>Book</th><th>Member</th><th>Due</th><th>Days</th></tr></thead>
+                    <tbody>
+                    {% for issue in overdue_list %}
+                        <tr>
+                            <td>{{ issue.book.title }}</td>
+                            <td>{{ issue.student.get_full_name }}</td>
+                            <td>{{ issue.due_date }}</td>
+                            <td>{{ issue.days_overdue }}</td>
+                        </tr>
+                    {% empty %}
+                        <tr><td colspan="4" class="text-center text-muted py-4">No overdue books.</td></tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    <div class="col-xl-5">
+        <div class="card shadow-sm mb-4">
+            <div class="card-header bg-white"><strong>Upcoming Returns</strong></div>
+            <ul class="list-group list-group-flush">
+                {% for issue in upcoming_returns %}
+                    <li class="list-group-item">
+                        <strong>{{ issue.book.title }}</strong>
+                        <small class="d-block text-muted">{{ issue.student.get_full_name }} · Due {{ issue.due_date }}</small>
+                    </li>
+                {% empty %}
+                    <li class="list-group-item text-muted">No upcoming returns.</li>
+                {% endfor %}
+            </ul>
+        </div>
+        <div class="card shadow-sm mb-4">
+            <div class="card-header bg-white"><strong>Recently Added Books</strong></div>
+            <ul class="list-group list-group-flush">
+                {% for book in recent_books %}
+                    <li class="list-group-item d-flex justify-content-between">
+                        <span>{{ book.title }}</span>
+                        <small class="text-muted">{{ book.available_copies }}/{{ book.total_copies }}</small>
+                    </li>
+                {% empty %}
+                    <li class="list-group-item text-muted">No books added.</li>
+                {% endfor %}
+            </ul>
+        </div>
+        <div class="card shadow-sm">
+            <div class="card-header bg-white"><strong>Recent Notifications</strong></div>
+            <ul class="list-group list-group-flush">
+                {% for notification in recent_notifications %}
+                    <li class="list-group-item">
+                        <strong>{{ notification.title }}</strong>
+                        <small class="d-block text-muted">{{ notification.message }}</small>
+                    </li>
+                {% empty %}
+                    <li class="list-group-item text-muted">No notifications.</li>
+                {% endfor %}
+            </ul>
+        </div>
+    </div>
+</div>
+{% endblock %}

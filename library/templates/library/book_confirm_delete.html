@@ -1,0 +1,14 @@
+{% extends 'library/librarian_base.html' %}
+{% block title %}Delete Book{% endblock %}
+
+{% block library_content %}
+<div class="card shadow-sm p-4">
+    <h4>Delete "{{ object.title }}"?</h4>
+    <p class="text-muted">This action cannot be undone. Books with active issues cannot be deleted.</p>
+    <form method="post">
+        {% csrf_token %}
+        <button class="btn btn-danger">Delete Book</button>
+        <a href="{% url 'library:book_list' %}" class="btn btn-secondary">Cancel</a>
+    </form>
+</div>
+{% endblock %}

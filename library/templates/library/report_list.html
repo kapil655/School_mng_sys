@@ -1,0 +1,45 @@
+{% extends 'library/librarian_base.html' %}
+{% block title %}Library Reports{% endblock %}
+
+{% block library_content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h3>Library Reports</h3>
+    <a href="?report={{ report }}&export=csv" class="btn btn-outline-success">Export CSV</a>
+</div>
+<form method="get" class="card shadow-sm p-3 mb-3">
+    <div class="row g-2">
+        <div class="col-md-6">
+            <select name="report" class="form-select">
+                {% for value,label in report_choices %}
+                    <option value="{{ value }}" {% if report == value %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-2"><button class="btn btn-primary">Generate</button></div>
+    </div>
+</form>
+<div class="card shadow-sm">
+    <div class="table-responsive">
+        <table class="table table-hover mb-0">
+            <thead><tr><th>#</th><th>Record</th><th>Details</th></tr></thead>
+            <tbody>
+            {% for row in rows %}
+                <tr>
+                    <td>{{ forloop.counter }}</td>
+                    <td>
+                        {% if row.title %}{{ row.title }}{% elif row.book %}{{ row.book.title }}{% elif row.email %}{{ row.get_full_name }}{% endif %}
+                    </td>
+                    <td>
+                        {% if row.author %}{{ row.author }} · {{ row.available_copies }}/{{ row.total_copies }}{% endif %}
+                        {% if row.student %}{{ row.student.get_full_name }} · {{ row.status }} · Rs. {{ row.fine_amount }}{% endif %}
+                        {% if row.email %}{{ row.email }} · {{ row.get_role_display }}{% endif %}
+                    </td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="3" class="text-center text-muted py-4">No report records.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

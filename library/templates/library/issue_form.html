@@ -1,7 +1,9 @@
-{% extends 'accounts/base.html' %}
-{% block content %}
-<div class="card shadow-sm p-4 mx-auto" style="max-width: 600px;">
-    <h4>Form</h4>
+{% extends 'library/librarian_base.html' %}
+{% block title %}Issue Book{% endblock %}
+
+{% block library_content %}
+<div class="card shadow-sm p-4">
+    <h4>Issue a Book</h4>
     <form method="post">
         {% csrf_token %}
         {% for field in form %}
@@ -10,8 +12,8 @@
                 {{ field }}
             </div>
         {% endfor %}
-        <button type="submit" class="btn btn-primary">Save</button>
-        <a href="javascript:history.back()" class="btn btn-secondary">Cancel</a>
+        <button type="submit" class="btn btn-primary">Confirm Issue</button>
+        <a href="{% url 'library:dashboard' %}" class="btn btn-secondary">Cancel</a>
     </form>
 </div>
 {% endblock %}

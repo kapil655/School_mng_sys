@@ -1,0 +1,21 @@
+{% extends 'library/librarian_base.html' %}
+{% block title %}Process Book Return{% endblock %}
+
+{% block library_content %}
+<div class="card shadow-sm p-4">
+    <h4>Process Book Return</h4>
+    <p><strong>{{ object.book.title }}</strong> · {{ object.student.get_full_name }}</p>
+    <form method="post">
+        {% csrf_token %}
+        {% for field in form %}
+            <div class="mb-3">
+                <label class="form-label">{{ field.label }}</label>
+                {{ field }}
+                {% if field.errors %}<div class="text-danger small">{{ field.errors|striptags }}</div>{% endif %}
+            </div>
+        {% endfor %}
+        <button class="btn btn-primary">Process Return</button>
+        <a href="{% url 'library:issue_list' %}" class="btn btn-secondary">Cancel</a>
+    </form>
+</div>
+{% endblock %}

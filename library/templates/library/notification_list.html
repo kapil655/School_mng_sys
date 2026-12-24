@@ -1,0 +1,23 @@
+{% extends 'library/librarian_base.html' %}
+{% block title %}Library Notifications{% endblock %}
+
+{% block library_content %}
+<h3 class="mb-3">Library Notifications</h3>
+<div class="card shadow-sm">
+    <div class="list-group list-group-flush">
+        {% for notification in notifications %}
+            <div class="list-group-item">
+                <div class="d-flex justify-content-between">
+                    <strong>{{ notification.title }}</strong>
+                    <small class="text-muted">{{ notification.created_at }}</small>
+                </div>
+                <p class="mb-1">{{ notification.message }}</p>
+                {% if notification.url %}<a href="{{ notification.url }}" class="btn btn-sm btn-outline-primary">Open</a>{% endif %}
+            </div>
+        {% empty %}
+            <div class="list-group-item text-center text-muted py-4">No notifications.</div>
+        {% endfor %}
+    </div>
+</div>
+{% include 'library/pagination.html' %}
+{% endblock %}

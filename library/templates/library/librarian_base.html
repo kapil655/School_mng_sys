@@ -1,0 +1,64 @@
+{% extends 'accounts/base.html' %}
+
+{% block content %}
+<div class="row g-4">
+    <aside class="col-lg-3">
+        <div class="card shadow-sm border-0 sticky-top" style="top: 1rem;">
+            <div class="card-header bg-dark text-white">
+                <h5 class="mb-0">Library Manager</h5>
+            </div>
+            <div class="list-group list-group-flush">
+                <a class="list-group-item list-group-item-action" href="{% url 'library:dashboard' %}">
+                    Dashboard
+                </a>
+                <div class="list-group-item bg-light fw-bold small text-uppercase">Manage Books</div>
+                <a class="list-group-item list-group-item-action" href="{% url 'library:book_add' %}">
+                    Add New Book
+                </a>
+                <a class="list-group-item list-group-item-action" href="{% url 'library:book_list' %}">
+                    View All Books
+                </a>
+                <a class="list-group-item list-group-item-action" href="{% url 'library:author_list' %}">
+                    Authors
+                </a>
+                <a class="list-group-item list-group-item-action" href="{% url 'library:publisher_list' %}">
+                    Publishers
+                </a>
+                <a class="list-group-item list-group-item-action" href="{% url 'library:category_list' %}">
+                    Categories
+                </a>
+                <div class="list-group-item bg-light fw-bold small text-uppercase">Members</div>
+                <a class="list-group-item list-group-item-action" href="{% url 'library:member_list' %}">
+                    View Members
+                </a>
+                <a class="list-group-item list-group-item-action" href="{% url 'library:member_add' %}">
+                    Register Member
+                </a>
+                <div class="list-group-item bg-light fw-bold small text-uppercase">Transactions</div>
+                <a class="list-group-item list-group-item-action" href="{% url 'library:issue_book' %}">
+                    Issue Book
+                </a>
+                <a class="list-group-item list-group-item-action" href="{% url 'library:issue_list' %}">
+                    Transaction History
+                </a>
+                <a class="list-group-item list-group-item-action" href="{% url 'library:fine_list' %}">
+                    Fines & Payments
+                </a>
+                <div class="list-group-item bg-light fw-bold small text-uppercase">Other</div>
+                <a class="list-group-item list-group-item-action" href="{% url 'library:reports' %}">
+                    Reports
+                </a>
+                <a class="list-group-item list-group-item-action" href="{% url 'library:notifications' %}">
+                    Notifications
+                </a>
+                <a class="list-group-item list-group-item-action" href="{% url 'library:profile' %}">
+                    My Profile
+                </a>
+            </div>
+        </div>
+    </aside>
+    <main class="col-lg-9">
+        {% block library_content %}{% endblock %}
+    </main>
+</div>
+{% endblock %}

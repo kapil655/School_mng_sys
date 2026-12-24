@@ -120,6 +120,8 @@
                     <th>Available</th>
                     {% if not can_manage_books %}
                     <th>Action</th>
+                    {% else %}
+                    <th>Actions</th>
                     {% endif %}
                 </tr>
             </thead>
@@ -161,11 +163,16 @@
                         <button class="btn btn-secondary btn-sm" disabled>Unavailable</button>
                         {% endif %}
                     </td>
+                    {% else %}
+                    <td>
+                        <a href="{% url 'library:book_edit' book.pk %}" class="btn btn-sm btn-outline-primary">Edit</a>
+                        <a href="{% url 'library:book_delete' book.pk %}" class="btn btn-sm btn-outline-danger">Delete</a>
+                    </td>
                     {% endif %}
                 </tr>
                 {% empty %}
                 <tr>
-                    <td colspan="{% if can_manage_books %}5{% else %}6{% endif %}" class="text-center py-5 text-muted">
+                    <td colspan="{% if can_manage_books %}6{% else %}6{% endif %}" class="text-center py-5 text-muted">
                         <h4>📭 No Books Found</h4>
                         {% if search_query %}
                             <p>
