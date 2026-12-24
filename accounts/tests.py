@@ -210,3 +210,64 @@ class AdminDashboardTests(TestCase):
             f'action="{reverse("exams:approve", args=[submission.pk])}"',
         )
         self.assertContains(response, 'Approve this submission and generate results?')
+
+
+class RoleDashboardRoutingTests(TestCase):
+    def test_accountant_and_librarian_redirect_to_their_dashboards(self):
+        accountant = User.objects.create_user(
+            email='routing-accountant@example.com',
+            password='RoutingPass!123',
+            first_name='Accountant',
+            role='ACCOUNTANT',
+        )
+        librarian = User.objects.create_user(
+            email='routing-librarian@example.com',
+            password='RoutingPass!123',
+            first_name='Librarian',
+            role='LIBRARIAN',
+        )
+
+        for user, dashboard_url in (
+            (accountant, reverse('fees:accountant_dashboard')),
+            (librarian, reverse('library:dashboard')),
+        ):
+            with self.subTest(role=user.role):
+                self.client.force_login(user)
+                response = self.client.get(reverse('accounts:dashboard'))
+                self.assertRedirects(
+                    response,
+                    dashboard_url,
+                    fetch_redirect_response=False,
+                )
+
+    def test_accountant_and_librarian_dashboard_pages_render(self):
+        accountant = User.objects.create_user(
+            email='render-accountant@example.com',
+            password='RoutingPass!123',
+            first_name='Accountant',
+            role='ACCOUNTANT',
+        )
+        librarian = User.objects.create_user(
+            email='render-librarian@example.com',
+            password='RoutingPass!123',
+            first_name='Librarian',
+            role='LIBRARIAN',
+        )
+
+        for user, dashboard_url, heading in (
+            (
+                accountant,
+                reverse('fees:accountant_dashboard'),
+                'Accountant Dashboard',
+            ),
+            (
+                librarian,
+                reverse('library:dashboard'),
+                'Librarian Dashboard',
+            ),
+        ):
+            with self.subTest(role=user.role):
+                self.client.force_login(user)
+                response = self.client.get(dashboard_url)
+                self.assertEqual(response.status_code, 200)
+                self.assertContains(response, heading)
