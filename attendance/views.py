@@ -301,7 +301,8 @@ class StudentAttendanceListView(LoginRequiredMixin, View):
         )
 
         students_qs = User.objects.filter(
-            role='STUDENT', is_active=True
+            role='STUDENT', is_active=True,
+            student_profile__isnull=False,
         ).select_related('student_profile__section__class_obj').order_by(
             'first_name', 'last_name'
         )
