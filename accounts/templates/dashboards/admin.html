@@ -130,8 +130,18 @@
             <td>{{ s.class_subject }}</td>
             <td>{{ s.teacher.user.get_full_name }}</td>
             <td>{{ s.submitted_at|date:"d M H:i" }}</td>
-            <td class="text-end"><a class="btn btn-sm btn-primary"
-                href="{% url 'exams:submission_detail' s.pk %}">Review</a></td>
+            <td class="text-end">
+                <div class="d-flex justify-content-end gap-1">
+                    <a class="btn btn-sm btn-primary"
+                       href="{% url 'exams:submission_detail' s.pk %}">Review</a>
+                    <form method="post"
+                          action="{% url 'exams:approve' s.pk %}"
+                          onsubmit="return confirm('Approve this submission and generate results?');">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-sm btn-success">Approve</button>
+                    </form>
+                </div>
+            </td>
         </tr>
         {% endfor %}
     </tbody>

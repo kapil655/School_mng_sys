@@ -170,12 +170,13 @@ def _admin_dashboard(request):
     from academics.models import AcademicYear, Class, Section, Subject
     from attendance.models import StudentAttendance, TeacherAttendance
     from exams.models import Result
+    from students.models import Student
     from teachers.models import ExamMarkSubmission, Teacher
 
     today = timezone.localdate()
     current_year = AcademicYear.objects.filter(is_current=True).first()
 
-    total_students = User.objects.filter(role='STUDENT', is_active=True).count()
+    total_students = Student.objects.filter(user__is_active=True).count()
     total_teachers = Teacher.objects.count()
     total_classes = Class.objects.count()
     total_sections = Section.objects.count()

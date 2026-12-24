@@ -2,10 +2,12 @@ from datetime import date
 
 from django.test import TestCase
 from django.urls import reverse
+from django.utils import timezone
 
-from academics.models import AcademicYear, Class, Section
+from academics.models import AcademicYear, Class, ClassSubject, Section, Subject
 from accounts.models import Profile, User
 from students.models import Student
+from teachers.models import ExamMarkSubmission
 
 
 class RegistrationTests(TestCase):
@@ -93,3 +95,76 @@ class LoginTests(TestCase):
             response,
             'Please enter a correct email and password',
         )
+
+
+class AdminDashboardTests(TestCase):
+    def test_student_count_uses_enrolled_student_profiles(self):
+        admin = User.objects.create_user(
+            email='admin-count@example.com',
+            password='AdminPass!123',
+            first_name='Admin',
+            role='ADMIN',
+        )
+        student_users = [
+            User.objects.create_user(
+                email=f'enrolled-{index}@example.com',
+                password='StudentPass!123',
+                first_name=f'Student {index}',
+                role='STUDENT',
+            )
+            for index in range(6)
+        ]
+        for student_user in student_users[1:]:
+            student_user.student_profile.delete()
+
+        self.client.force_login(admin)
+        response = self.client.get(reverse('accounts:dashboard'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['total_students'], 1)
+
+    def test_pending_submission_has_direct_approve_action(self):
+        admin = User.objects.create_user(
+            email='admin-dashboard@example.com',
+            password='AdminPass!123',
+            first_name='Admin',
+            role='ADMIN',
+        )
+        teacher_user = User.objects.create_user(
+            email='dashboard-teacher@example.com',
+            password='TeacherPass!123',
+            first_name='Teacher',
+            role='TEACHER',
+        )
+        teacher = teacher_user.teacher
+        academic_year = AcademicYear.objects.create(
+            name='2026-2027',
+            start_date=date(2026, 7, 1),
+            end_date=date(2027, 6, 30),
+            is_current=True,
+        )
+        class_obj = Class.objects.create(name='Class 1', order=1)
+        subject = Subject.objects.create(name='Mathematics', code='MATH')
+        class_subject = ClassSubject.objects.create(
+            class_obj=class_obj,
+            subject=subject,
+            academic_year=academic_year,
+        )
+        submission = ExamMarkSubmission.objects.create(
+            class_subject=class_subject,
+            teacher=teacher,
+            academic_year=academic_year,
+            exam_name='Midterm',
+            status=ExamMarkSubmission.Status.SUBMITTED,
+            submitted_at=timezone.now(),
+        )
+
+        self.client.force_login(admin)
+        response = self.client.get(reverse('accounts:dashboard'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(
+            response,
+            f'action="{reverse("exams:approve", args=[submission.pk])}"',
+        )
+        self.assertContains(response, 'Approve this submission and generate results?')
