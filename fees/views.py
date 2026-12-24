@@ -51,6 +51,8 @@ class AccountantRequiredMixin(UserPassesTestMixin):
 
     def handle_no_permission(self):
         messages.error(self.request, "Accountant access only.")
+        if not self.request.user.is_authenticated:
+            return redirect('accounts:login')
         return redirect('accounts:dashboard')
 
 

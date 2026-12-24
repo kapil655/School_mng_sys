@@ -334,3 +334,15 @@ class LibrarianDashboardWorkflowTests(TestCase):
             reverse('accounts:dashboard'),
             fetch_redirect_response=False,
         )
+
+    def test_anonymous_user_is_sent_to_login(self):
+        response = self.client.get(
+            reverse('library:dashboard'),
+            secure=True,
+            HTTP_HOST='localhost',
+        )
+        self.assertRedirects(
+            response,
+            reverse('accounts:login'),
+            fetch_redirect_response=False,
+        )

@@ -88,6 +88,18 @@ class AccountantDashboardTests(TestCase):
             fetch_redirect_response=False,
         )
 
+    def test_anonymous_user_is_sent_to_login(self):
+        response = self.client.get(
+            reverse('fees:accountant_dashboard'),
+            secure=True,
+            HTTP_HOST='localhost',
+        )
+        self.assertRedirects(
+            response,
+            reverse('accounts:login'),
+            fetch_redirect_response=False,
+        )
+
     def test_fee_payment_updates_invoice_and_generates_receipt(self):
         self.client.force_login(self.accountant)
         response = self.client.post(
