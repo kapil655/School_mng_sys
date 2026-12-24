@@ -98,6 +98,48 @@ class LoginTests(TestCase):
 
 
 class AdminDashboardTests(TestCase):
+    def test_stat_cards_link_to_their_management_pages(self):
+        admin = User.objects.create_user(
+            email='admin-links@example.com',
+            password='AdminPass!123',
+            first_name='Admin',
+            role='ADMIN',
+        )
+
+        self.client.force_login(admin)
+        response = self.client.get(reverse('accounts:dashboard'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(
+            response,
+            f'href="{reverse("accounts:user_list")}?role=STUDENT"',
+        )
+        self.assertContains(
+            response,
+            f'href="{reverse("accounts:user_list")}?role=TEACHER"',
+        )
+        self.assertContains(
+            response,
+            f'href="{reverse("accounts:user_list")}?role=PARENT"',
+        )
+        self.assertContains(
+            response,
+            f'href="{reverse("academics:class_list")}"',
+        )
+        self.assertContains(
+            response,
+            f'href="{reverse("academics:subject_list")}"',
+        )
+        today = response.context['today'].strftime('%Y-%m-%d')
+        self.assertContains(
+            response,
+            f'href="{reverse("attendance:student_list")}?date={today}"',
+        )
+        self.assertContains(
+            response,
+            f'href="{reverse("attendance:teacher_list")}?date={today}"',
+        )
+
     def test_student_count_uses_enrolled_student_profiles(self):
         admin = User.objects.create_user(
             email='admin-count@example.com',

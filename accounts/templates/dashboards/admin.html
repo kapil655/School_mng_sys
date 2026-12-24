@@ -15,32 +15,38 @@
 
 <!-- ==================== TOP STATS ==================== -->
 <div class="row g-3">
-    <div class="col"><div class="card text-center shadow-sm"><div class="card-body">
+    <div class="col"><a class="card text-center shadow-sm text-decoration-none"
+        href="{% url 'accounts:user_list' %}?role=STUDENT"><div class="card-body">
         <h2 class="text-primary">{{ total_students }}</h2>
         <small class="text-muted">Students</small>
-    </div></div></div>
-    <div class="col"><div class="card text-center shadow-sm"><div class="card-body">
+    </div></a></div>
+    <div class="col"><a class="card text-center shadow-sm text-decoration-none"
+        href="{% url 'accounts:user_list' %}?role=TEACHER"><div class="card-body">
         <h2 class="text-success">{{ total_teachers }}</h2>
         <small class="text-muted">Teachers</small>
-    </div></div></div>
-    <div class="col"><div class="card text-center shadow-sm"><div class="card-body">
+    </div></a></div>
+    <div class="col"><a class="card text-center shadow-sm text-decoration-none"
+        href="{% url 'academics:class_list' %}"><div class="card-body">
         <h2 class="text-info">{{ total_classes }}</h2>
         <small class="text-muted">Classes</small>
-    </div></div></div>
-    <div class="col"><div class="card text-center shadow-sm"><div class="card-body">
+    </div></a></div>
+    <div class="col"><a class="card text-center shadow-sm text-decoration-none"
+        href="{% url 'academics:subject_list' %}"><div class="card-body">
         <h2 class="text-secondary">{{ total_subjects }}</h2>
         <small class="text-muted">Subjects</small>
-    </div></div></div>
-    <div class="col"><div class="card text-center shadow-sm"><div class="card-body">
+    </div></a></div>
+    <div class="col"><a class="card text-center shadow-sm text-decoration-none"
+        href="{% url 'accounts:user_list' %}?role=PARENT"><div class="card-body">
         <h2 class="text-warning">{{ total_parents|default:"0" }}</h2>
         <small class="text-muted">Parents</small>
-    </div></div></div>
+    </div></a></div>
 </div>
 
 <!-- ==================== ATTENDANCE TODAY ==================== -->
 <div class="row g-3 mt-3">
     <div class="col-md-6">
-        <div class="card shadow-sm h-100">
+        <a class="card shadow-sm h-100 text-decoration-none"
+           href="{% url 'attendance:student_list' %}?date={{ today|date:'Y-m-d' }}">
             <div class="card-body">
                 <h6 class="text-muted mb-2">Student Attendance — Today</h6>
                 <div class="d-flex justify-content-around">
@@ -53,15 +59,12 @@
                         <small>Absent</small>
                     </div>
                 </div>
-                <a class="btn btn-sm btn-outline-primary mt-3 w-100"
-                   href="{% url 'attendance:student_list' %}?date={{ today|date:'Y-m-d' }}">
-                    View Details
-                </a>
             </div>
-        </div>
+        </a>
     </div>
     <div class="col-md-6">
-        <div class="card shadow-sm h-100">
+        <a class="card shadow-sm h-100 text-decoration-none"
+           href="{% url 'attendance:teacher_list' %}?date={{ today|date:'Y-m-d' }}">
             <div class="card-body">
                 <h6 class="text-muted mb-2">Teacher Attendance — Today</h6>
                 <div class="d-flex justify-content-around">
@@ -74,12 +77,8 @@
                         <small>Absent</small>
                     </div>
                 </div>
-                <a class="btn btn-sm btn-outline-primary mt-3 w-100"
-                   href="{% url 'attendance:teacher_list' %}?date={{ today|date:'Y-m-d' }}">
-                    View Details
-                </a>
             </div>
-        </div>
+        </a>
     </div>
 </div>
 
