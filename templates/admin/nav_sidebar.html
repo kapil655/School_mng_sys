@@ -1,0 +1,9 @@
+{% load i18n %}
+<button class="sticky toggle-nav-sidebar" id="toggle-nav-sidebar" aria-label="{% translate 'Toggle navigation' %}"></button>
+<nav class="sticky" id="nav-sidebar" aria-label="{% translate 'Sidebar' %}">
+    <p class="custom-sidebar-heading">{% translate 'Main' %}</p>
+    <a class="custom-sidebar-link" href="{% url 'admin:index' %}">
+        <span>⌂</span><span>{% translate 'Dashboard' %}</span>
+    </a>
+    {% include "admin/app_list.html" with app_list=available_apps show_changelinks=False %}
+</nav>

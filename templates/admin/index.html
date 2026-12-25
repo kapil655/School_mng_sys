@@ -1,0 +1,61 @@
+{% extends "admin/base_site.html" %}
+{% load i18n static log %}
+
+{% block bodyclass %}{{ block.super }} dashboard{% endblock %}
+{% block nav-breadcrumbs %}{% endblock %}
+{% block coltype %}colMS{% endblock %}
+
+{% block content %}
+<div class="admin-dashboard">
+    <div class="admin-dashboard-grid">
+        {% for app in app_list %}
+        <section class="module" style="padding:0;overflow:hidden;">
+            <h2 style="margin:0;padding:16px 18px;">
+                <a href="{{ app.app_url }}">{{ app.name }}</a>
+            </h2>
+            <div style="padding:10px 18px 18px;">
+                {% for model in app.models %}
+                <div style="align-items:center;border-bottom:1px solid #e5e7eb;display:flex;justify-content:space-between;padding:11px 0;">
+                    <a href="{{ model.admin_url }}" style="font-weight:700;">{{ model.name }}</a>
+                    {% if model.add_url %}
+                    <a class="button" href="{{ model.add_url }}" style="padding:7px 10px;">+ Add</a>
+                    {% endif %}
+                </div>
+                {% endfor %}
+            </div>
+        </section>
+        {% empty %}
+        <section class="module" style="padding:20px;">
+            <p>{% translate 'No applications are available.' %}</p>
+        </section>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}
+
+{% block sidebar %}
+<div id="content-related">
+    <div class="module" id="recent-actions-module">
+        <h2>{% translate 'Recent actions' %}</h2>
+        {% get_admin_log 10 as admin_log for_user user %}
+        {% if admin_log %}
+        <ul class="actionlist">
+            {% for entry in admin_log %}
+            <li>
+                {% if entry.is_deletion or not entry.get_admin_url %}
+                    {{ entry.object_repr }}
+                {% else %}
+                    <a href="{{ entry.get_admin_url }}">{{ entry.object_repr }}</a>
+                {% endif %}
+                {% if entry.content_type %}
+                    <br><span class="mini quiet">{{ entry.content_type.name }}</span>
+                {% endif %}
+            </li>
+            {% endfor %}
+        </ul>
+        {% else %}
+        <p style="padding:14px;">{% translate 'None available' %}</p>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

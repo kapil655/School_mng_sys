@@ -1,0 +1,351 @@
+{% extends "admin/base.html" %}
+{% load i18n static %}
+
+{% block title %}{% if subtitle %}{{ subtitle }} | {% endif %}{{ title }} | School MS Admin{% endblock %}
+{% block bodyclass %}{{ block.super }} custom-admin{% endblock %}
+
+{% block extrastyle %}
+{{ block.super }}
+<style>
+:root {
+    --admin-bg: #f4f7fb;
+    --admin-panel: #ffffff;
+    --admin-primary: #2563eb;
+    --admin-primary-dark: #1d4ed8;
+    --admin-text: #172033;
+    --admin-muted: #64748b;
+    --admin-border: #dbe3ef;
+    --admin-sidebar: #111827;
+}
+* { box-sizing: border-box; }
+body.custom-admin {
+    background: var(--admin-bg);
+    color: var(--admin-text);
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+body.custom-admin #container { min-height: 100vh; }
+body.custom-admin #header {
+    background: var(--admin-panel);
+    border-bottom: 1px solid var(--admin-border);
+    color: var(--admin-text);
+    height: auto;
+    padding: 0;
+}
+.custom-header-inner {
+    align-items: center;
+    display: flex;
+    min-height: 68px;
+    padding: 0 28px;
+}
+.custom-brand {
+    align-items: center;
+    color: var(--admin-text);
+    display: flex;
+    font-size: 20px;
+    font-weight: 800;
+    gap: 10px;
+    text-decoration: none;
+}
+.custom-brand-mark {
+    align-items: center;
+    background: var(--admin-primary);
+    border-radius: 12px;
+    color: #fff;
+    display: inline-flex;
+    height: 38px;
+    justify-content: center;
+    width: 38px;
+}
+body.custom-admin #user-tools {
+    align-items: center;
+    color: var(--admin-muted);
+    display: flex;
+    gap: 10px;
+    margin-left: auto;
+    padding: 0;
+}
+body.custom-admin #user-tools a,
+body.custom-admin #user-tools button {
+    color: var(--admin-text);
+    font-size: 13px;
+}
+body.custom-admin #logout-form button {
+    background: #eef2ff;
+    border: 0;
+    border-radius: 8px;
+    color: var(--admin-primary-dark);
+    cursor: pointer;
+    padding: 8px 12px;
+}
+body.custom-admin .main { display: flex; min-height: calc(100vh - 68px); }
+body.custom-admin #nav-sidebar {
+    background: var(--admin-sidebar);
+    border: 0;
+    color: #cbd5e1;
+    flex: 0 0 255px;
+    padding: 22px 14px;
+    position: relative;
+    width: 255px;
+}
+body.custom-admin #nav-sidebar a { color: #e2e8f0; }
+body.custom-admin #nav-sidebar h2,
+body.custom-admin #nav-sidebar h3 { color: #94a3b8; }
+body.custom-admin #nav-sidebar .module {
+    background: transparent;
+    border: 0;
+    margin: 0 0 18px;
+}
+body.custom-admin #nav-sidebar .module h2 {
+    border: 0;
+    padding: 8px 10px;
+}
+body.custom-admin #nav-sidebar .module caption {
+    background: transparent;
+    color: #94a3b8;
+    font-size: 12px;
+    padding: 8px 10px;
+    text-transform: uppercase;
+}
+body.custom-admin #nav-sidebar .module table { background: transparent; }
+body.custom-admin #nav-sidebar .module th,
+body.custom-admin #nav-sidebar .module td {
+    border: 0;
+    padding: 0;
+}
+body.custom-admin #nav-sidebar .module a {
+    border-radius: 8px;
+    display: block;
+    padding: 9px 10px;
+}
+body.custom-admin #nav-sidebar .module a:hover,
+body.custom-admin #nav-sidebar .module a.current {
+    background: rgba(255,255,255,.1);
+    color: #fff;
+}
+.custom-sidebar-heading {
+    color: #64748b;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .08em;
+    margin: 0 10px 8px;
+    text-transform: uppercase;
+}
+.custom-sidebar-link {
+    align-items: center;
+    border-radius: 8px;
+    display: flex;
+    gap: 9px;
+    padding: 10px;
+    text-decoration: none;
+}
+.custom-sidebar-link:hover { background: rgba(255,255,255,.1); }
+body.custom-admin #content-start {
+    background: var(--admin-bg);
+    flex: 1;
+    padding: 28px;
+}
+body.custom-admin #content {
+    background: transparent;
+    max-width: 1280px;
+    padding: 0;
+}
+.custom-page-header {
+    margin-bottom: 22px;
+}
+.custom-page-header .eyebrow {
+    color: var(--admin-primary);
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+}
+.custom-page-header h1 {
+    font-size: 28px;
+    margin: 5px 0 0;
+}
+.custom-breadcrumbs {
+    background: transparent;
+    border: 0;
+    color: var(--admin-muted);
+    padding: 10px 28px 0;
+}
+.custom-breadcrumbs a { color: var(--admin-primary); }
+body.custom-admin .module,
+body.custom-admin #changelist,
+body.custom-admin #content-main > form,
+body.custom-admin .student-admin-page {
+    background: var(--admin-panel);
+    border: 1px solid var(--admin-border);
+    border-radius: 14px;
+    box-shadow: 0 8px 24px rgba(15,23,42,.05);
+}
+body.custom-admin .module h2,
+body.custom-admin .module caption {
+    background: #f8fafc;
+    border-bottom: 1px solid var(--admin-border);
+    color: var(--admin-text);
+}
+body.custom-admin .module table {
+    border-radius: 14px;
+}
+body.custom-admin input[type=text],
+body.custom-admin input[type=password],
+body.custom-admin input[type=email],
+body.custom-admin input[type=number],
+body.custom-admin input[type=date],
+body.custom-admin select,
+body.custom-admin textarea {
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    min-height: 40px;
+    padding: 9px 11px;
+}
+body.custom-admin input[type=submit],
+body.custom-admin button[type=submit],
+body.custom-admin .button,
+body.custom-admin .submit-row input {
+    background: var(--admin-primary);
+    border: 0;
+    border-radius: 8px;
+    color: #fff;
+    cursor: pointer;
+    padding: 10px 16px;
+}
+body.custom-admin .button.default,
+body.custom-admin input.default {
+    background: var(--admin-primary-dark);
+}
+body.custom-admin .object-tools a {
+    background: var(--admin-primary);
+    border-radius: 8px;
+}
+body.custom-admin #changelist-form { padding: 18px; }
+body.custom-admin #changelist-filter {
+    background: #f8fafc;
+    border-left: 1px solid var(--admin-border);
+}
+body.custom-admin #changelist-filter h2 { background: #f8fafc; }
+body.custom-admin .messagelist li {
+    border-radius: 10px;
+    margin-bottom: 10px;
+}
+.admin-page-intro {
+    color: var(--admin-muted);
+    margin-bottom: 16px;
+}
+.admin-login-shell {
+    align-items: center;
+    display: flex;
+    justify-content: center;
+    min-height: calc(100vh - 160px);
+}
+.admin-login-card {
+    background: #fff;
+    border: 1px solid var(--admin-border);
+    border-radius: 18px;
+    box-shadow: 0 18px 50px rgba(15,23,42,.12);
+    max-width: 430px;
+    padding: 34px;
+    width: 100%;
+}
+.admin-login-card h1 { margin: 0 0 8px; }
+.admin-login-card p { color: var(--admin-muted); margin: 0 0 24px; }
+.admin-login-card .form-row { margin-bottom: 18px; }
+.admin-login-card label { display: block; font-weight: 700; margin-bottom: 7px; }
+.admin-login-card input[type=text],
+.admin-login-card input[type=password] { width: 100%; }
+.admin-login-card .submit-row { padding: 0; }
+.admin-login-card .submit-row input { width: 100%; }
+@media (max-width: 820px) {
+    .custom-header-inner { padding: 0 16px; }
+    body.custom-admin #user-tools { gap: 5px; }
+    body.custom-admin #user-tools .welcome { display: none; }
+    body.custom-admin #nav-sidebar {
+        flex-basis: 0;
+        overflow: hidden;
+        padding: 18px 0;
+        transition: flex-basis .2s ease, padding .2s ease;
+        width: 0;
+    }
+    body.custom-admin #nav-sidebar.is-open {
+        flex-basis: 255px;
+        padding: 18px 14px;
+        width: 255px;
+    }
+    body.custom-admin #content-start { padding: 20px 16px; }
+    .custom-breadcrumbs { padding-left: 16px; }
+}
+</style>
+{% endblock %}
+
+{% block extrahead %}
+{{ block.super }}
+<meta name="theme-color" content="#2563eb">
+{% endblock %}
+
+{% block header %}
+<header id="header">
+    <div class="custom-header-inner">
+        {% block branding %}
+        <a class="custom-brand" href="{% url 'admin:index' %}">
+            <span class="custom-brand-mark">S</span>
+            <span>School MS Admin</span>
+        </a>
+        {% endblock %}
+        {% block usertools %}
+        {% if has_permission %}
+        <div id="user-tools">
+            {% block welcome-msg %}
+            <span class="welcome">{% translate 'Welcome,' %} <strong>{% firstof user.get_short_name user.get_username %}</strong></span>
+            {% endblock %}
+            {% block userlinks %}
+            {% if site_url %}<a href="{{ site_url }}">{% translate 'View site' %}</a>{% endif %}
+            {% if user.has_usable_password %}<a href="{% url 'admin:password_change' %}">{% translate 'Change password' %}</a>{% endif %}
+            <form id="logout-form" method="post" action="{% url 'admin:logout' %}">
+                {% csrf_token %}
+                <button type="submit">{% translate 'Log out' %}</button>
+            </form>
+            {% endblock %}
+        </div>
+        {% endif %}
+        {% endblock %}
+    </div>
+</header>
+{% endblock %}
+
+{% block nav-breadcrumbs %}
+<nav class="custom-breadcrumbs" aria-label="{% translate 'Breadcrumbs' %}">
+    {% block breadcrumbs %}
+    <a href="{% url 'admin:index' %}">{% translate 'Home' %}</a>
+    {% if title %} &rsaquo; {{ title }}{% endif %}
+    {% endblock %}
+</nav>
+{% endblock %}
+
+{% block content_title %}
+{% if title %}
+<div class="custom-page-header">
+    <div class="eyebrow">School MS administration</div>
+    <h1>{{ title }}</h1>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block footer %}
+<div style="padding:12px 28px;color:#64748b;font-size:12px;">School MS Administration</div>
+{% endblock %}
+
+{% block extrabody %}
+{{ block.super }}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const sidebar = document.getElementById('nav-sidebar');
+    const toggle = document.getElementById('toggle-nav-sidebar');
+    if (sidebar && toggle) {
+        toggle.addEventListener('click', function () {
+            sidebar.classList.toggle('is-open');
+        });
+    }
+});
+</script>
+{% endblock %}
