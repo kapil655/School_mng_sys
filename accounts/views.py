@@ -153,7 +153,7 @@ def dashboard(request):
 
     if user.role == 'TEACHER' and hasattr(user, 'teacher'):
         return _teacher_dashboard(request)
-    if user.role == 'STUDENT' and hasattr(user, 'student_profile'):
+    if user.role == 'STUDENT':
         return _student_dashboard(request)
     if user.role == 'PARENT':
         return _parent_dashboard(request)
@@ -279,7 +279,10 @@ def _student_dashboard(request):
     from teachers.models import Feedback, Grade, Homework, Test, TestMark
 
     user = request.user
-    student = user.student_profile
+    student, _ = Student.objects.get_or_create(
+        user=user,
+        defaults={'roll_number': f'C{user.id}R1'},
+    )
     today = timezone.localdate()
 
     if student.section and student.academic_year:

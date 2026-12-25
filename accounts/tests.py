@@ -213,6 +213,22 @@ class AdminDashboardTests(TestCase):
 
 
 class RoleDashboardRoutingTests(TestCase):
+    def test_student_without_profile_is_repaired_and_routed_to_dashboard(self):
+        student_user = User.objects.create_user(
+            email='routing-student@example.com',
+            password='RoutingPass!123',
+            first_name='Student',
+            role='STUDENT',
+        )
+        student_user.student_profile.delete()
+
+        self.client.force_login(student_user)
+        response = self.client.get(reverse('accounts:dashboard'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Student Dashboard')
+        self.assertTrue(Student.objects.filter(user=student_user).exists())
+
     def test_accountant_and_librarian_redirect_to_their_dashboards(self):
         accountant = User.objects.create_user(
             email='routing-accountant@example.com',
