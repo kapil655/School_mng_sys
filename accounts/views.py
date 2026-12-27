@@ -17,7 +17,10 @@ from academics.models import AcademicYear, Class, ClassSubject, Subject
 from students.models import Student
 
 from .decorators import role_required
-from .forms import LoginForm, ProfileForm, RegisterForm, UserForm
+from .forms import (
+    LoginForm, ProfileForm, RegisterForm, UserForm,
+    get_teacher_class_subjects,
+)
 from .models import Profile, User
 
 
@@ -121,14 +124,7 @@ def register_view(request):
 
 
 def _build_cs_data_json():
-    year = AcademicYear.get_current()
-    all_cs = (
-        ClassSubject.objects.filter(academic_year=year)
-        .select_related('class_obj', 'subject')
-        .prefetch_related('teachers')
-        if year
-        else ClassSubject.objects.none()
-    )
+    all_cs = get_teacher_class_subjects()
 
     cs_data = [
         {
@@ -137,7 +133,7 @@ def _build_cs_data_json():
             'class_name': cs.class_obj.name,
             'subject_name': cs.subject.name,
             'subject_code': cs.subject.code,
-            'is_claimed': cs.teachers.count() > 0,
+            'is_claimed': cs.teachers.exists(),
         }
         for cs in all_cs
     ]

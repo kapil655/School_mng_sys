@@ -3,9 +3,9 @@ from django.contrib import messages
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse_lazy
 from django.views.generic import ListView, DetailView, UpdateView, View
-from django.db.models import Avg
+from django.db.models import Avg, Q
 
-from academics.models import ClassSubject
+from academics.models import Class, ClassSubject, Section
 from teachers.models import (Grade, Feedback, Homework, Test, TestMark, ExamMark)
 from accounts.models import User
 from .models import Student
@@ -21,6 +21,17 @@ class StudentRequiredMixin(UserPassesTestMixin):
 
     def handle_no_permission(self):
         messages.error(self.request, "Student access only.")
+        return redirect('accounts:dashboard')
+
+
+class AdminRequiredMixin(UserPassesTestMixin):
+    def test_func(self):
+        return getattr(self.request.user, 'role', '') in (
+            'ADMIN', 'SUPER_ADMIN', 'PRINCIPAL'
+        ) or self.request.user.is_superuser
+
+    def handle_no_permission(self):
+        messages.error(self.request, "Admin access only.")
         return redirect('accounts:dashboard')
 
 
@@ -173,3 +184,67 @@ class MyExamMarksView(LoginRequiredMixin, StudentRequiredMixin, ListView):
             'submission__class_subject__subject',
             'submission__academic_year',
         ).order_by('-submission__submitted_at')
+
+
+# ---------- ADMIN STUDENT LIST ----------
+class AdminStudentListView(LoginRequiredMixin, AdminRequiredMixin, ListView):
+    template_name = 'students/admin_student_list.html'
+    context_object_name = 'students'
+    paginate_by = 25
+
+    def get_queryset(self):
+        queryset = Student.objects.select_related(
+            'user', 'section', 'academic_year'
+        ).order_by('roll_number')
+
+        search_query = self.request.GET.get('q', '').strip()
+        selected_class = self.request.GET.get('class', '').strip()
+        selected_section = self.request.GET.get('section', '').strip()
+        selected_status = self.request.GET.get('status', '').strip()
+
+        if search_query:
+            queryset = queryset.filter(
+                Q(user__first_name__icontains=search_query)
+                | Q(user__last_name__icontains=search_query)
+                | Q(user__email__icontains=search_query)
+                | Q(roll_number__icontains=search_query)
+                | Q(guardian_name__icontains=search_query)
+            )
+
+        if selected_class.isdigit():
+            queryset = queryset.filter(section__class_obj_id=selected_class)
+        if selected_section.isdigit():
+            queryset = queryset.filter(section_id=selected_section)
+        if selected_status == 'active':
+            queryset = queryset.filter(user__is_active=True)
+        elif selected_status == 'inactive':
+            queryset = queryset.filter(user__is_active=False)
+
+        return queryset
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        request_params = self.request.GET.copy()
+        request_params.pop('page', None)
+
+        search_query = self.request.GET.get('q', '').strip()
+        selected_class = self.request.GET.get('class', '').strip()
+        selected_section = self.request.GET.get('section', '').strip()
+        selected_status = self.request.GET.get('status', '').strip()
+
+        context.update({
+            'search_query': search_query,
+            'selected_class': selected_class,
+            'selected_section': selected_section,
+            'selected_status': selected_status,
+            'classes': Class.objects.all().order_by('order', 'name'),
+            'sections': Section.objects.select_related('class_obj').all(),
+            'total_count': Student.objects.count(),
+            'active_count': Student.objects.filter(user__is_active=True).count(),
+            'inactive_count': Student.objects.filter(user__is_active=False).count(),
+            'filters_active': bool(
+                search_query or selected_class or selected_section or selected_status
+            ),
+            'querystring': request_params.urlencode(),
+        })
+        return context

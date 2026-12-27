@@ -1,3 +1,4 @@
+import json
 from datetime import date
 
 from django.test import TestCase
@@ -6,6 +7,8 @@ from django.utils import timezone
 
 from academics.models import AcademicYear, Class, ClassSubject, Section, Subject
 from accounts.models import Profile, User
+from accounts.forms import get_teacher_class_subjects
+from accounts.views import _build_cs_data_json
 from students.models import Student
 from teachers.models import ExamMarkSubmission
 
@@ -81,6 +84,30 @@ class RegistrationTests(TestCase):
         self.assertRedirects(response, reverse('accounts:login'), fetch_redirect_response=False)
         parent = User.objects.get(email='parent-registration@example.com')
         self.assertEqual(Profile.objects.get(user=parent).child, child)
+
+    def test_teacher_subjects_fall_back_to_latest_year_mapping(self):
+        old_year = AcademicYear.objects.create(
+            name='2025-2026',
+            start_date=date(2025, 7, 1),
+            end_date=date(2026, 6, 30),
+            is_current=False,
+        )
+        class_obj = Class.objects.create(name='Class 10', order=10)
+        subject = Subject.objects.create(name='Mathematics', code='MATH10')
+        old_mapping = ClassSubject.objects.create(
+            class_obj=class_obj,
+            subject=subject,
+            academic_year=old_year,
+        )
+
+        mappings = get_teacher_class_subjects()
+        subject_data = json.loads(_build_cs_data_json())
+
+        self.assertIn(old_mapping, mappings)
+        self.assertIn(
+            class_obj.pk,
+            [item['class_id'] for item in subject_data],
+        )
 
 
 class LoginTests(TestCase):

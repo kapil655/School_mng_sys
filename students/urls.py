@@ -5,6 +5,7 @@ app_name = 'students'
 
 urlpatterns = [
     path('',                         views.DashboardView.as_view(),       name='dashboard'),
+    path('admin/students/',          views.AdminStudentListView.as_view(), name='admin_student_list'),
 
     path('profile/',                 views.ProfileView.as_view(),         name='profile'),
     path('profile/edit/',            views.ProfileUpdateView.as_view(),   name='profile_edit'),

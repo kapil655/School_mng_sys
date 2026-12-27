@@ -4,6 +4,29 @@ from .models import User, Profile
 from academics.models import Class, Subject, ClassSubject, AcademicYear
 
 
+def get_teacher_class_subjects():
+    current_year = AcademicYear.get_current()
+    mappings = ClassSubject.objects.select_related(
+        'class_obj', 'subject', 'academic_year'
+    ).prefetch_related('teachers').order_by(
+        'class_obj_id', 'subject_id', '-academic_year__start_date'
+    )
+
+    selected = {}
+    for mapping in mappings:
+        key = (mapping.class_obj_id, mapping.subject_id)
+        if (
+            key not in selected
+            or (
+                current_year
+                and mapping.academic_year_id == current_year.pk
+            )
+        ):
+            selected[key] = mapping
+
+    return list(selected.values())
+
+
 class LoginForm(AuthenticationForm):
     username = forms.EmailField(
         label='Email',
@@ -91,10 +114,11 @@ class RegisterForm(forms.ModelForm):
             ]
 
         # Populate teacher_subject queryset based on POST data (if any)
-        year = AcademicYear.get_current()
         cs_qs = ClassSubject.objects.filter(
-            academic_year=year
-        ).select_related('class_obj', 'subject').order_by('class_obj__order', 'subject__name')
+            pk__in=[mapping.pk for mapping in get_teacher_class_subjects()]
+        ).select_related(
+            'class_obj', 'subject'
+        ).order_by('class_obj__order', 'subject__name')
 
         # If posting with a teacher_class, filter by that
         teacher_class_id = None
