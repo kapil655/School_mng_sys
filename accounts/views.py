@@ -6,6 +6,7 @@ from django.contrib.auth import login, logout, update_session_auth_hash
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import PasswordChangeForm
 from django.core.exceptions import PermissionDenied
+from django.http import JsonResponse
 from django.core.serializers.json import DjangoJSONEncoder
 from django.db import IntegrityError, transaction
 from django.db.models import Avg, Count, Q
@@ -138,6 +139,30 @@ def _build_cs_data_json():
         for cs in all_cs
     ]
     return json.dumps(cs_data, cls=DjangoJSONEncoder)
+
+
+@require_http_methods(['GET'])
+def teacher_subjects_api(request):
+    class_id = request.GET.get('class_id', '').strip()
+    if not class_id.isdigit():
+        return JsonResponse(
+            {'error': 'A valid class_id is required.'},
+            status=400,
+        )
+
+    subjects = [
+        {
+            'id': mapping.id,
+            'class_id': mapping.class_obj_id,
+            'class_name': mapping.class_obj.name,
+            'subject_name': mapping.subject.name,
+            'subject_code': mapping.subject.code,
+            'is_claimed': mapping.teachers.exists(),
+        }
+        for mapping in get_teacher_class_subjects()
+        if mapping.class_obj_id == int(class_id)
+    ]
+    return JsonResponse({'subjects': subjects})
 
 
 # ============================================================

@@ -8,6 +8,8 @@ urlpatterns = [
     path('login/',           views.login_view,      name='login'),
     path('logout/',          views.logout_view,     name='logout'),
     path('register/',        views.register_view,   name='register'),
+    path('api/teacher-subjects/', views.teacher_subjects_api,
+         name='teacher_subjects_api'),
 
     # Master dashboard
     path('dashboard/',       views.dashboard,       name='dashboard'),

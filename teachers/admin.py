@@ -4,6 +4,7 @@ from .models import Teacher, Grade, Feedback, Homework, Test, TestMark, ExamMark
 
 @admin.register(Teacher)
 class TeacherAdmin(admin.ModelAdmin):
+    change_list_template = 'admin/teachers/teacher/change_list.html'
     list_display = ('employee_id', 'user', 'qualification', 'joining_date')
     search_fields = ('employee_id', 'user__email', 'user__first_name')
     filter_horizontal = ('assigned_classes',)
@@ -11,6 +12,7 @@ class TeacherAdmin(admin.ModelAdmin):
 
 @admin.register(Grade)
 class GradeAdmin(admin.ModelAdmin):
+    change_list_template = 'admin/teachers/grade/change_list.html'
     list_display = ('student', 'class_subject', 'term', 'grade', 'created_by')
     list_filter  = ('term', 'class_subject__class_obj')
 
@@ -23,12 +25,14 @@ class FeedbackAdmin(admin.ModelAdmin):
 
 @admin.register(Homework)
 class HomeworkAdmin(admin.ModelAdmin):
+    change_list_template = 'admin/teachers/homework/change_list.html'
     list_display = ('title', 'class_subject', 'teacher', 'due_date', 'is_active')
     list_filter  = ('is_active',)
 
 
 @admin.register(Test)
 class TestAdmin(admin.ModelAdmin):
+    change_list_template = 'admin/teachers/test/change_list.html'
     list_display = ('title', 'class_subject', 'date', 'full_marks', 'pass_marks')
 
 

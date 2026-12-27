@@ -102,11 +102,20 @@ class RegistrationTests(TestCase):
 
         mappings = get_teacher_class_subjects()
         subject_data = json.loads(_build_cs_data_json())
+        endpoint_response = self.client.get(
+            reverse('accounts:teacher_subjects_api'),
+            {'class_id': class_obj.pk},
+        )
 
         self.assertIn(old_mapping, mappings)
         self.assertIn(
             class_obj.pk,
             [item['class_id'] for item in subject_data],
+        )
+        self.assertEqual(endpoint_response.status_code, 200)
+        self.assertEqual(
+            endpoint_response.json()['subjects'][0]['id'],
+            old_mapping.pk,
         )
 
 

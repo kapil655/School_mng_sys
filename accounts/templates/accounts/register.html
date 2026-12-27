@@ -68,7 +68,6 @@
                         {% if form.teacher_subject.errors %}
                             <div class="text-danger small">{{ form.teacher_subject.errors|striptags }}</div>
                         {% endif %}
-                        <small class="text-muted">Dark = already taken by another teacher</small>
                     </div>
 
                     <button type="submit" class="btn btn-success w-100 mt-3">Register</button>
@@ -82,13 +81,9 @@
 </div>
 
 <script>
-const CS_DATA = JSON.parse('{{ cs_data_json|default:"[]"|escapejs }}');
-console.log("🚨 CS_DATA loaded:", CS_DATA.length, "entries");
-if (CS_DATA.length > 0) console.log(" Sample CS_DATA[0]:", CS_DATA[0]);
+const SUBJECTS_URL = "{% url 'accounts:teacher_subjects_api' %}";
 
 document.addEventListener('DOMContentLoaded', function () {
-    console.log(" DOMContentLoaded firing...");
-
     const roleField = document.getElementById('id_role');
     const classField = document.getElementById('id_class_obj');
     const electiveField = document.getElementById('id_elective_subject');
@@ -109,8 +104,6 @@ document.addEventListener('DOMContentLoaded', function () {
 
     function toggleFields() {
         const role = roleField.value;
-        console.log("🚨 toggleFields role =", role);
-
         // Student
         const isStudent = role === 'STUDENT';
         classDiv.style.display = isStudent ? 'block' : 'none';
@@ -143,44 +136,57 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     }
 
-    function populateTeacherSubjects() {
+    async function populateTeacherSubjects() {
         const classId = teacherClassField.value;
         teacherSubjectField.innerHTML = '<option value="">— Select a Subject —</option>';
 
         if (!classId) {
-            console.log("🚨 No class selected yet");
             return;
         }
 
-        const filtered = CS_DATA.filter(item => String(item.class_id) === String(classId));
-        console.log("🚨 Found", filtered.length, "subjects for class", classId);
+        try {
+            const response = await fetch(
+                `${SUBJECTS_URL}?class_id=${encodeURIComponent(classId)}`,
+                { headers: { 'X-Requested-With': 'XMLHttpRequest' } }
+            );
+            if (!response.ok) {
+                throw new Error(`Subject request failed (${response.status})`);
+            }
+            const data = await response.json();
+            const filtered = data.subjects || [];
 
-        if (filtered.length === 0) {
+            if (filtered.length === 0) {
+                const opt = document.createElement('option');
+                opt.disabled = true;
+                opt.textContent = '— No subjects for this class —';
+                teacherSubjectField.appendChild(opt);
+                return;
+            }
+
+            filtered.forEach(item => {
+                const opt = document.createElement('option');
+                opt.value = item.id;
+                let text = `${item.subject_name} (${item.subject_code})`;
+                if (item.is_claimed) {
+                    opt.disabled = true;
+                    opt.style.color = '#aaa';
+                    text += ' — TAKEN';
+                }
+                opt.textContent = text;
+                teacherSubjectField.appendChild(opt);
+            });
+        } catch (error) {
             const opt = document.createElement('option');
             opt.disabled = true;
-            opt.textContent = '— No subjects for this class —';
+            opt.textContent = '— Unable to load subjects —';
             teacherSubjectField.appendChild(opt);
-            return;
+            console.error(error);
         }
-
-        filtered.forEach(item => {
-            const opt = document.createElement('option');
-            opt.value = item.id;
-            let text = `${item.subject_name} (${item.subject_code})`;
-            if (item.is_claimed) {
-                opt.disabled = true;
-                opt.style.color = '#aaa';
-                text += ' — TAKEN';
-            }
-            opt.textContent = text;
-            teacherSubjectField.appendChild(opt);
-        });
     }
 
     roleField.addEventListener('change', toggleFields);
     classField.addEventListener('change', toggleFields);
     teacherClassField.addEventListener('change', function () {
-        console.log("🚨 teacher_class changed to", teacherClassField.value);
         populateTeacherSubjects();
     });
 

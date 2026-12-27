@@ -12,6 +12,8 @@ class ProfileInline(admin.StackedInline):
 
 @admin.register(User)
 class UserAdmin(BaseUserAdmin):
+    add_form_template = 'admin/accounts/user/change_form.html'
+    change_form_template = 'admin/accounts/user/change_form.html'
     inlines = [ProfileInline]
     list_display = ('email', 'first_name', 'last_name', 'role', 'is_active')
     list_filter = ('role', 'is_active', 'is_staff')
