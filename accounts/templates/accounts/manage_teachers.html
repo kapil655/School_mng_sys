@@ -1,0 +1,65 @@
+{% extends 'accounts/base.html' %}
+{% block title %}Manage Teachers{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h3 class="mb-0">Manage Teachers</h3>
+    <a href="{% url 'accounts:add_teacher' %}" class="btn btn-info text-white">Add Teacher</a>
+</div>
+
+<form method="get" class="mb-3">
+    <div class="input-group">
+        <input name="q" value="{{ search }}" class="form-control" placeholder="Search name, email or employee ID">
+        <button class="btn btn-outline-secondary">Search</button>
+    </div>
+</form>
+
+<div class="card shadow-sm">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light"><tr><th>Name</th><th>Email</th><th>Subject / Role</th><th>Status</th><th>Actions</th></tr></thead>
+            <tbody>
+            {% for teacher in teachers %}
+                <tr>
+                    <td>{{ teacher.user.get_full_name }}</td>
+                    <td>{{ teacher.user.email }}</td>
+                    <td>
+                        {% for mapping in teacher.assigned_classes.all %}
+                            {{ mapping.subject.name }}{% if not forloop.last %}, {% endif %}
+                        {% empty %}Teacher{% endfor %}
+                    </td>
+                    <td>
+                        {% if teacher.user.is_currently_blocked %}
+                            <span class="badge bg-danger">Blocked</span>
+                        {% elif teacher.user.is_active %}
+                            <span class="badge bg-success">Active</span>
+                        {% else %}
+                            <span class="badge bg-secondary">Inactive</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <a href="{% url 'accounts:edit_teacher' teacher.pk %}" class="btn btn-sm btn-outline-primary">Edit</a>
+                        {% if teacher.user.is_currently_blocked %}
+                            <form method="post" action="{% url 'accounts:unblock_teacher' teacher.pk %}" class="d-inline">
+                                {% csrf_token %}<button class="btn btn-sm btn-outline-success">Unblock</button>
+                            </form>
+                        {% else %}
+                            <form method="post" action="{% url 'accounts:block_teacher' teacher.pk %}" class="d-inline">
+                                {% csrf_token %}<input type="hidden" name="unit" value="permanent">
+                                <button class="btn btn-sm btn-outline-warning">Block</button>
+                            </form>
+                        {% endif %}
+                        <form method="post" action="{% url 'accounts:delete_teacher' teacher.pk %}" class="d-inline"
+                              onsubmit="return confirm('Delete this teacher?');">
+                            {% csrf_token %}<button class="btn btn-sm btn-outline-danger">Delete</button>
+                        </form>
+                    </td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="5" class="text-center text-muted">No teachers found.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

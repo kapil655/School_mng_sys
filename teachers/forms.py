@@ -77,6 +77,10 @@ class TestForm(forms.ModelForm):
         }
 
 
+# Admin CRUD uses the combined user/profile form from the account app.
+from accounts.forms import TeacherForm
+
+
 class TestMarkForm(forms.ModelForm):
     class Meta:
         model  = TestMark

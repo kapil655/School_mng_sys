@@ -1,0 +1,28 @@
+{% extends 'accounts/base.html' %}
+{% block title %}{% if object %}Edit{% else %}Add{% endif %} Student{% endblock %}
+
+{% block content %}
+<div class="card shadow-sm mx-auto" style="max-width:760px;">
+    <div class="card-header bg-secondary text-white">
+        <h4 class="mb-0">{% if object %}Edit{% else %}Add{% endif %} Student</h4>
+    </div>
+    <div class="card-body">
+        <form method="post" novalidate>
+            {% csrf_token %}
+            {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+            <div class="row">
+                {% for field in form %}
+                    <div class="col-md-{% if field.name == 'guardian_name' or field.name == 'guardian_phone' %}6{% else %}6{% endif %} mb-3">
+                        <label for="{{ field.id_for_label }}" class="form-label">{{ field.label }}</label>
+                        {{ field }}
+                        {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+                        {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+                    </div>
+                {% endfor %}
+            </div>
+            <button type="submit" class="btn btn-secondary">{% if object %}Save Changes{% else %}Create Student{% endif %}</button>
+            <a href="{% url 'accounts:manage_students' %}" class="btn btn-outline-secondary">Cancel</a>
+        </form>
+    </div>
+</div>
+{% endblock %}

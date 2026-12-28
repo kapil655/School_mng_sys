@@ -1,7 +1,12 @@
 from django import forms
 from django.contrib.auth.forms import AuthenticationForm
+from django.db import transaction
+from django.utils import timezone
+
+from academics.models import AcademicYear, Class, Subject, ClassSubject
+from students.models import Student
+from teachers.models import Homework, Teacher, Test
 from .models import User, Profile
-from academics.models import Class, Subject, ClassSubject, AcademicYear
 
 
 def get_teacher_class_subjects():
@@ -224,4 +229,258 @@ class UserForm(forms.ModelForm):
             'last_name':  forms.TextInput(attrs={'class': 'form-control'}),
             'phone':      forms.TextInput(attrs={'class': 'form-control'}),
             'avatar':     forms.FileInput(attrs={'class': 'form-control'}),
+        }
+
+
+class TeacherForm(forms.Form):
+    first_name = forms.CharField(max_length=50, widget=forms.TextInput(attrs={'class': 'form-control'}))
+    last_name = forms.CharField(max_length=50, required=False, widget=forms.TextInput(attrs={'class': 'form-control'}))
+    email = forms.EmailField(label='Username / Email', widget=forms.EmailInput(attrs={'class': 'form-control'}))
+    phone = forms.CharField(max_length=15, required=False, widget=forms.TextInput(attrs={'class': 'form-control'}))
+    password = forms.CharField(
+        required=False,
+        widget=forms.PasswordInput(attrs={'class': 'form-control'}),
+        help_text='Leave blank to keep the existing password.',
+    )
+    employee_id = forms.CharField(max_length=30, widget=forms.TextInput(attrs={'class': 'form-control'}))
+    qualification = forms.CharField(max_length=100, required=False, widget=forms.TextInput(attrs={'class': 'form-control'}))
+    joining_date = forms.DateField(
+        required=False,
+        widget=forms.DateInput(attrs={'class': 'form-control', 'type': 'date'}),
+    )
+    assigned_classes = forms.ModelMultipleChoiceField(
+        queryset=ClassSubject.objects.all(),
+        required=False,
+        widget=forms.SelectMultiple(attrs={'class': 'form-select', 'size': 8}),
+    )
+
+    def __init__(self, *args, instance=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.instance = instance
+        if instance:
+            self.fields['password'].help_text = 'Leave blank to keep the existing password.'
+            self.initial.update({
+                'first_name': instance.user.first_name,
+                'last_name': instance.user.last_name,
+                'email': instance.user.email,
+                'phone': instance.user.phone,
+                'employee_id': instance.employee_id,
+                'qualification': instance.qualification,
+                'joining_date': instance.joining_date,
+                'assigned_classes': instance.assigned_classes.all(),
+            })
+
+    def clean_email(self):
+        email = self.cleaned_data['email']
+        queryset = User.objects.filter(email__iexact=email)
+        if self.instance:
+            queryset = queryset.exclude(pk=self.instance.user_id)
+        if queryset.exists():
+            raise forms.ValidationError('A user with this email already exists.')
+        return email
+
+    def clean_employee_id(self):
+        employee_id = self.cleaned_data['employee_id']
+        queryset = Teacher.objects.filter(employee_id__iexact=employee_id)
+        if self.instance:
+            queryset = queryset.exclude(pk=self.instance.pk)
+        if queryset.exists():
+            raise forms.ValidationError('A teacher with this employee ID already exists.')
+        return employee_id
+
+    def clean(self):
+        cleaned = super().clean()
+        if not self.instance and not cleaned.get('password'):
+            self.add_error('password', 'A password is required when adding a teacher.')
+        return cleaned
+
+    def save(self):
+        data = self.cleaned_data
+        with transaction.atomic():
+            if self.instance:
+                teacher = self.instance
+                user = teacher.user
+                user.first_name = data['first_name']
+                user.last_name = data['last_name']
+                user.email = data['email']
+                user.phone = data['phone']
+                if data.get('password'):
+                    user.set_password(data['password'])
+                user.save()
+            else:
+                user = User.objects.create_user(
+                    email=data['email'],
+                    password=data['password'],
+                    first_name=data['first_name'],
+                    last_name=data['last_name'],
+                    phone=data['phone'],
+                    role=User.Role.TEACHER,
+                )
+                teacher, _ = Teacher.objects.get_or_create(user=user)
+
+            teacher.employee_id = data['employee_id']
+            teacher.qualification = data['qualification']
+            teacher.joining_date = data['joining_date'] or timezone.localdate()
+            teacher.save()
+            teacher.assigned_classes.set(data['assigned_classes'])
+            Profile.objects.get_or_create(user=user)
+        return teacher
+
+
+class StudentForm(forms.Form):
+    first_name = forms.CharField(max_length=50, widget=forms.TextInput(attrs={'class': 'form-control'}))
+    last_name = forms.CharField(max_length=50, required=False, widget=forms.TextInput(attrs={'class': 'form-control'}))
+    email = forms.EmailField(label='Username / Email', widget=forms.EmailInput(attrs={'class': 'form-control'}))
+    phone = forms.CharField(max_length=15, required=False, widget=forms.TextInput(attrs={'class': 'form-control'}))
+    password = forms.CharField(
+        required=False,
+        widget=forms.PasswordInput(attrs={'class': 'form-control'}),
+        help_text='Leave blank to keep the existing password.',
+    )
+    section = forms.ModelChoiceField(
+        queryset=Class.objects.none(),
+        required=False,
+        widget=forms.Select(attrs={'class': 'form-select'}),
+    )
+    academic_year = forms.ModelChoiceField(
+        queryset=AcademicYear.objects.all(),
+        required=False,
+        widget=forms.Select(attrs={'class': 'form-select'}),
+    )
+    roll_number = forms.CharField(max_length=20, required=False, widget=forms.TextInput(attrs={'class': 'form-control'}))
+    admission_date = forms.DateField(required=False, widget=forms.DateInput(attrs={'class': 'form-control', 'type': 'date'}))
+    guardian_name = forms.CharField(max_length=100, required=False, widget=forms.TextInput(attrs={'class': 'form-control'}))
+    guardian_phone = forms.CharField(max_length=15, required=False, widget=forms.TextInput(attrs={'class': 'form-control'}))
+    is_active = forms.BooleanField(required=False, initial=True, widget=forms.CheckboxInput(attrs={'class': 'form-check-input'}))
+
+    def __init__(self, *args, instance=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        from academics.models import Section
+        self.fields['section'].queryset = Section.objects.select_related('class_obj').all()
+        self.instance = instance
+        if instance:
+            self.initial.update({
+                'first_name': instance.user.first_name,
+                'last_name': instance.user.last_name,
+                'email': instance.user.email,
+                'phone': instance.user.phone,
+                'section': instance.section,
+                'academic_year': instance.academic_year,
+                'roll_number': instance.roll_number,
+                'admission_date': instance.admission_date,
+                'guardian_name': instance.guardian_name,
+                'guardian_phone': instance.guardian_phone,
+                'is_active': instance.user.is_active,
+            })
+
+    def clean_email(self):
+        email = self.cleaned_data['email']
+        queryset = User.objects.filter(email__iexact=email)
+        if self.instance:
+            queryset = queryset.exclude(pk=self.instance.user_id)
+        if queryset.exists():
+            raise forms.ValidationError('A user with this email already exists.')
+        return email
+
+    def clean_roll_number(self):
+        roll_number = self.cleaned_data.get('roll_number', '').strip()
+        if not roll_number:
+            return ''
+        queryset = Student.objects.filter(roll_number__iexact=roll_number)
+        if self.instance:
+            queryset = queryset.exclude(pk=self.instance.pk)
+        if queryset.exists():
+            raise forms.ValidationError('A student with this roll number already exists.')
+        return roll_number
+
+    def clean(self):
+        cleaned = super().clean()
+        if not self.instance and not cleaned.get('password'):
+            self.add_error('password', 'A password is required when adding a student.')
+        return cleaned
+
+    def save(self):
+        data = self.cleaned_data
+        with transaction.atomic():
+            if self.instance:
+                student = self.instance
+                user = student.user
+                user.first_name = data['first_name']
+                user.last_name = data['last_name']
+                user.email = data['email']
+                user.phone = data['phone']
+                user.is_active = data['is_active']
+                if data.get('password'):
+                    user.set_password(data['password'])
+                user.save()
+            else:
+                user = User.objects.create_user(
+                    email=data['email'],
+                    password=data['password'],
+                    first_name=data['first_name'],
+                    last_name=data['last_name'],
+                    phone=data['phone'],
+                    role=User.Role.STUDENT,
+                    is_active=data['is_active'],
+                )
+                student, _ = Student.objects.get_or_create(user=user)
+
+            student.section = data['section']
+            student.academic_year = data['academic_year']
+            student.roll_number = data['roll_number'] or student.roll_number
+            student.admission_date = data['admission_date']
+            student.guardian_name = data['guardian_name']
+            student.guardian_phone = data['guardian_phone']
+            student.save()
+            Profile.objects.get_or_create(user=user)
+        return student
+
+
+class GradeForm(forms.ModelForm):
+    class Meta:
+        model = Class
+        fields = ['name', 'code', 'order', 'description']
+        widgets = {
+            'name': forms.TextInput(attrs={'class': 'form-control'}),
+            'code': forms.TextInput(attrs={'class': 'form-control'}),
+            'order': forms.NumberInput(attrs={'class': 'form-control'}),
+            'description': forms.Textarea(attrs={'class': 'form-control', 'rows': 3}),
+        }
+
+
+class HomeworkForm(forms.ModelForm):
+    class Meta:
+        model = Homework
+        fields = [
+            'class_subject', 'teacher', 'title', 'description',
+            'assigned_on', 'due_date', 'attachment', 'is_active',
+        ]
+        widgets = {
+            'class_subject': forms.Select(attrs={'class': 'form-select'}),
+            'teacher': forms.Select(attrs={'class': 'form-select'}),
+            'title': forms.TextInput(attrs={'class': 'form-control'}),
+            'description': forms.Textarea(attrs={'class': 'form-control', 'rows': 3}),
+            'assigned_on': forms.DateInput(attrs={'class': 'form-control', 'type': 'date'}),
+            'due_date': forms.DateInput(attrs={'class': 'form-control', 'type': 'date'}),
+            'attachment': forms.FileInput(attrs={'class': 'form-control'}),
+            'is_active': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
+        }
+
+
+class TestForm(forms.ModelForm):
+    class Meta:
+        model = Test
+        fields = [
+            'class_subject', 'teacher', 'title', 'term', 'date',
+            'full_marks', 'pass_marks', 'description',
+        ]
+        widgets = {
+            'class_subject': forms.Select(attrs={'class': 'form-select'}),
+            'teacher': forms.Select(attrs={'class': 'form-select'}),
+            'title': forms.TextInput(attrs={'class': 'form-control'}),
+            'term': forms.Select(attrs={'class': 'form-select'}),
+            'date': forms.DateInput(attrs={'class': 'form-control', 'type': 'date'}),
+            'full_marks': forms.NumberInput(attrs={'class': 'form-control'}),
+            'pass_marks': forms.NumberInput(attrs={'class': 'form-control'}),
+            'description': forms.Textarea(attrs={'class': 'form-control', 'rows': 3}),
         }

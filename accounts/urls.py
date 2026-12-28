@@ -14,6 +14,36 @@ urlpatterns = [
     # Master dashboard
     path('dashboard/',       views.dashboard,       name='dashboard'),
 
+    # Teacher / student dashboard cards
+    path('manage-teachers/', views.manage_teachers, name='manage_teachers'),
+    path('manage-teachers/add/', views.add_teacher, name='add_teacher'),
+    path('manage-teachers/<int:pk>/edit/', views.edit_teacher, name='edit_teacher'),
+    path('manage-teachers/<int:pk>/delete/', views.delete_teacher, name='delete_teacher'),
+    path('manage-teachers/<int:pk>/block/', views.block_teacher, name='block_teacher'),
+    path('manage-teachers/<int:pk>/unblock/', views.unblock_teacher, name='unblock_teacher'),
+
+    path('all-grades/', views.all_grades, name='all_grades'),
+    path('all-grades/add/', views.add_grade, name='add_grade'),
+    path('all-grades/<int:pk>/edit/', views.edit_grade, name='edit_grade'),
+    path('all-grades/<int:pk>/delete/', views.delete_grade, name='delete_grade'),
+
+    path('all-homework/', views.all_homework, name='all_homework'),
+    path('all-homework/add/', views.add_homework, name='add_homework'),
+    path('all-homework/<int:pk>/edit/', views.edit_homework, name='edit_homework'),
+    path('all-homework/<int:pk>/delete/', views.delete_homework, name='delete_homework'),
+
+    path('all-tests/', views.all_tests, name='all_tests'),
+    path('all-tests/add/', views.add_test, name='add_test'),
+    path('all-tests/<int:pk>/edit/', views.edit_test, name='edit_test'),
+    path('all-tests/<int:pk>/delete/', views.delete_test, name='delete_test'),
+
+    path('manage-students/', views.manage_students, name='manage_students'),
+    path('manage-students/add/', views.add_student, name='add_student'),
+    path('manage-students/<int:pk>/edit/', views.edit_student, name='edit_student'),
+    path('manage-students/<int:pk>/delete/', views.delete_student, name='delete_student'),
+    path('manage-students/<int:pk>/block/', views.block_student, name='block_student'),
+    path('manage-students/<int:pk>/unblock/', views.unblock_student, name='unblock_student'),
+
     # Profile
     path('profile/',         views.profile_view,    name='profile'),
     path('profile/edit/',    views.profile_edit,    name='profile_edit'),

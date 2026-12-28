@@ -1,0 +1,28 @@
+{% extends 'accounts/base.html' %}
+{% block title %}{% if object %}Edit{% else %}Add{% endif %} Teacher{% endblock %}
+
+{% block content %}
+<div class="card shadow-sm mx-auto" style="max-width:760px;">
+    <div class="card-header text-white" style="background:#00c8ff;">
+        <h4 class="mb-0">{% if object %}Edit{% else %}Add{% endif %} Teacher</h4>
+    </div>
+    <div class="card-body">
+        <form method="post" novalidate>
+            {% csrf_token %}
+            {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+            <div class="row">
+                {% for field in form %}
+                    <div class="col-md-6 mb-3">
+                        <label for="{{ field.id_for_label }}" class="form-label">{{ field.label }}</label>
+                        {{ field }}
+                        {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+                        {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+                    </div>
+                {% endfor %}
+            </div>
+            <button type="submit" class="btn btn-info text-white">{% if object %}Save Changes{% else %}Create Teacher{% endif %}</button>
+            <a href="{% url 'accounts:manage_teachers' %}" class="btn btn-outline-secondary">Cancel</a>
+        </form>
+    </div>
+</div>
+{% endblock %}

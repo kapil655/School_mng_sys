@@ -1,0 +1,40 @@
+{% extends 'accounts/base.html' %}
+{% block title %}All Grades{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h3 class="mb-0">All Grades / Classes</h3>
+    <a href="{% url 'accounts:add_grade' %}" class="btn btn-info text-white">Add Grade / Class</a>
+</div>
+<div class="card shadow-sm">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light"><tr><th>Grade / Class</th><th>Assigned Teachers</th><th>Students</th><th>Actions</th></tr></thead>
+            <tbody>
+            {% for grade in grades %}
+                <tr>
+                    <td><strong>{{ grade.name }}</strong>{% if grade.code %}<br><small class="text-muted">{{ grade.code }}</small>{% endif %}</td>
+                    <td>
+                        {% for mapping in grade.class_subjects.all %}
+                            {% for teacher in mapping.teachers.all %}
+                                {{ teacher.user.get_full_name }} ({{ mapping.subject.name }}){% if not forloop.last %}, {% endif %}
+                            {% endfor %}
+                        {% empty %}<span class="text-muted">No assigned teachers</span>{% endfor %}
+                    </td>
+                    <td>{{ grade.student_count }}</td>
+                    <td>
+                        <a href="{% url 'accounts:edit_grade' grade.pk %}" class="btn btn-sm btn-outline-primary">Edit</a>
+                        <form method="post" action="{% url 'accounts:delete_grade' grade.pk %}" class="d-inline"
+                              onsubmit="return confirm('Delete this grade/class?');">
+                            {% csrf_token %}<button class="btn btn-sm btn-outline-danger">Delete</button>
+                        </form>
+                    </td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="4" class="text-center text-muted">No grades/classes found.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

@@ -22,7 +22,8 @@ from students.models import Student
 from .decorators import role_required
 from .forms import (
     LoginForm, ProfileForm, RegisterForm, UserForm,
-    get_teacher_class_subjects,
+    get_teacher_class_subjects, TeacherForm, StudentForm,
+    GradeForm, HomeworkForm, TestForm,
 )
 from .models import Profile, User
 
@@ -244,6 +245,331 @@ def _admin_dashboard(request):
         'teacher_absent_today': today_teacher_att.filter(status='A').count(),
     }
     return render(request, 'dashboards/admin.html', context)
+
+
+# ============================================================
+# ADMIN TEACHER / STUDENT MANAGEMENT
+# ============================================================
+def _admin_form(request, form_class, template_name, success_url, instance=None):
+    form = form_class(request.POST or None, instance=instance)
+    if request.method == 'POST' and form.is_valid():
+        form.save()
+        messages.success(request, 'Saved successfully.')
+        return redirect(success_url)
+    return render(request, template_name, {
+        'form': form,
+        'object': instance,
+    })
+
+
+@role_required('SUPER_ADMIN', 'ADMIN', 'PRINCIPAL')
+def manage_teachers(request):
+    from teachers.models import Teacher
+
+    search = request.GET.get('q', '').strip()
+    teachers = Teacher.objects.select_related('user').prefetch_related(
+        'assigned_classes__subject', 'assigned_classes__class_obj'
+    ).order_by('employee_id')
+    if search:
+        teachers = teachers.filter(
+            Q(user__first_name__icontains=search)
+            | Q(user__last_name__icontains=search)
+            | Q(user__email__icontains=search)
+            | Q(employee_id__icontains=search)
+        )
+    return render(request, 'accounts/manage_teachers.html', {
+        'teachers': teachers,
+        'search': search,
+    })
+
+
+@role_required('SUPER_ADMIN', 'ADMIN', 'PRINCIPAL')
+def add_teacher(request):
+    return _admin_form(
+        request, TeacherForm, 'accounts/add_teacher.html', 'accounts:manage_teachers'
+    )
+
+
+@role_required('SUPER_ADMIN', 'ADMIN', 'PRINCIPAL')
+def edit_teacher(request, pk):
+    from teachers.models import Teacher
+
+    teacher = get_object_or_404(Teacher, pk=pk)
+    return _admin_form(
+        request, TeacherForm, 'accounts/add_teacher.html',
+        'accounts:manage_teachers', instance=teacher,
+    )
+
+
+@role_required('SUPER_ADMIN', 'ADMIN', 'PRINCIPAL')
+@require_http_methods(['POST'])
+def delete_teacher(request, pk):
+    from teachers.models import Teacher
+
+    teacher = get_object_or_404(Teacher, pk=pk)
+    name = teacher.user.get_full_name()
+    teacher.user.delete()
+    messages.success(request, f'{name} has been deleted.')
+    return redirect('accounts:manage_teachers')
+
+
+@role_required('SUPER_ADMIN', 'ADMIN', 'PRINCIPAL')
+def all_grades(request):
+    from academics.models import Class
+
+    grades = Class.objects.annotate(
+        student_count=Count('sections__students', distinct=True),
+        teacher_count=Count('class_subjects__teachers', distinct=True),
+    ).prefetch_related(
+        'class_subjects__subject',
+        'class_subjects__teachers__user',
+    ).order_by('order', 'name')
+    return render(request, 'accounts/all_grades.html', {'grades': grades})
+
+
+@role_required('SUPER_ADMIN', 'ADMIN', 'PRINCIPAL')
+def add_grade(request):
+    return _admin_form(
+        request, GradeForm, 'accounts/grade_form.html', 'accounts:all_grades'
+    )
+
+
+@role_required('SUPER_ADMIN', 'ADMIN', 'PRINCIPAL')
+def edit_grade(request, pk):
+    from academics.models import Class
+
+    grade = get_object_or_404(Class, pk=pk)
+    return _admin_form(
+        request, GradeForm, 'accounts/grade_form.html',
+        'accounts:all_grades', instance=grade,
+    )
+
+
+@role_required('SUPER_ADMIN', 'ADMIN', 'PRINCIPAL')
+@require_http_methods(['POST'])
+def delete_grade(request, pk):
+    from academics.models import Class
+
+    grade = get_object_or_404(Class, pk=pk)
+    grade.delete()
+    messages.success(request, 'Grade/Class deleted.')
+    return redirect('accounts:all_grades')
+
+
+@role_required('SUPER_ADMIN', 'ADMIN', 'PRINCIPAL')
+def all_homework(request):
+    from teachers.models import Homework
+
+    homework = Homework.objects.select_related(
+        'class_subject__class_obj',
+        'class_subject__subject',
+        'teacher__user',
+    ).order_by('-assigned_on', '-pk')
+    return render(request, 'accounts/all_homework.html', {'homework': homework})
+
+
+@role_required('SUPER_ADMIN', 'ADMIN', 'PRINCIPAL')
+def add_homework(request):
+    return _admin_form(
+        request, HomeworkForm, 'accounts/homework_form.html',
+        'accounts:all_homework',
+    )
+
+
+@role_required('SUPER_ADMIN', 'ADMIN', 'PRINCIPAL')
+def edit_homework(request, pk):
+    from teachers.models import Homework
+
+    homework = get_object_or_404(Homework, pk=pk)
+    return _admin_form(
+        request, HomeworkForm, 'accounts/homework_form.html',
+        'accounts:all_homework', instance=homework,
+    )
+
+
+@role_required('SUPER_ADMIN', 'ADMIN', 'PRINCIPAL')
+@require_http_methods(['POST'])
+def delete_homework(request, pk):
+    from teachers.models import Homework
+
+    homework = get_object_or_404(Homework, pk=pk)
+    homework.delete()
+    messages.success(request, 'Homework deleted.')
+    return redirect('accounts:all_homework')
+
+
+@role_required('SUPER_ADMIN', 'ADMIN', 'PRINCIPAL')
+def all_tests(request):
+    from teachers.models import Test
+
+    tests = Test.objects.select_related(
+        'class_subject__class_obj',
+        'class_subject__subject',
+        'teacher__user',
+    ).order_by('-date', '-pk')
+    return render(request, 'accounts/all_tests.html', {'tests': tests})
+
+
+@role_required('SUPER_ADMIN', 'ADMIN', 'PRINCIPAL')
+def add_test(request):
+    return _admin_form(
+        request, TestForm, 'accounts/test_form.html', 'accounts:all_tests'
+    )
+
+
+@role_required('SUPER_ADMIN', 'ADMIN', 'PRINCIPAL')
+def edit_test(request, pk):
+    from teachers.models import Test
+
+    test = get_object_or_404(Test, pk=pk)
+    return _admin_form(
+        request, TestForm, 'accounts/test_form.html',
+        'accounts:all_tests', instance=test,
+    )
+
+
+@role_required('SUPER_ADMIN', 'ADMIN', 'PRINCIPAL')
+@require_http_methods(['POST'])
+def delete_test(request, pk):
+    from teachers.models import Test
+
+    test = get_object_or_404(Test, pk=pk)
+    test.delete()
+    messages.success(request, 'Test deleted.')
+    return redirect('accounts:all_tests')
+
+
+@role_required('SUPER_ADMIN', 'ADMIN', 'PRINCIPAL')
+def manage_students(request):
+    search = request.GET.get('q', '').strip()
+    students = Student.objects.select_related(
+        'user', 'section__class_obj', 'academic_year'
+    ).order_by('roll_number')
+    if search:
+        students = students.filter(
+            Q(user__first_name__icontains=search)
+            | Q(user__last_name__icontains=search)
+            | Q(user__email__icontains=search)
+            | Q(roll_number__icontains=search)
+        )
+    return render(request, 'accounts/manage_students.html', {
+        'students': students,
+        'search': search,
+    })
+
+
+@role_required('SUPER_ADMIN', 'ADMIN', 'PRINCIPAL')
+def add_student(request):
+    return _admin_form(
+        request, StudentForm, 'accounts/add_student.html',
+        'accounts:manage_students',
+    )
+
+
+@role_required('SUPER_ADMIN', 'ADMIN', 'PRINCIPAL')
+def edit_student(request, pk):
+    student = get_object_or_404(Student, pk=pk)
+    return _admin_form(
+        request, StudentForm, 'accounts/add_student.html',
+        'accounts:manage_students', instance=student,
+    )
+
+
+@role_required('SUPER_ADMIN', 'ADMIN', 'PRINCIPAL')
+@require_http_methods(['POST'])
+def delete_student(request, pk):
+    student = get_object_or_404(Student, pk=pk)
+    name = student.user.get_full_name()
+    student.user.delete()
+    messages.success(request, f'{name} has been removed.')
+    return redirect('accounts:manage_students')
+
+
+def _set_block(request, user, unit, duration, reason):
+    if unit == 'permanent':
+        blocked_until = None
+    else:
+        try:
+            duration = int(duration)
+        except (TypeError, ValueError):
+            messages.error(request, 'Duration must be a positive whole number.')
+            return False
+        if duration <= 0:
+            messages.error(request, 'Duration must be a positive whole number.')
+            return False
+
+        now = timezone.now()
+        if unit == 'hours':
+            blocked_until = now + timedelta(hours=duration)
+        elif unit == 'days':
+            blocked_until = now + timedelta(days=duration)
+        elif unit == 'weeks':
+            blocked_until = now + timedelta(weeks=duration)
+        elif unit == 'months':
+            blocked_until = now + relativedelta(months=duration)
+        elif unit == 'years':
+            blocked_until = now + relativedelta(years=duration)
+        else:
+            messages.error(request, 'Select a valid block duration.')
+            return False
+
+    user.is_blocked = True
+    user.blocked_until = blocked_until
+    user.block_reason = reason
+    user.save(update_fields=['is_blocked', 'blocked_until', 'block_reason'])
+    return True
+
+
+@role_required('SUPER_ADMIN', 'ADMIN', 'PRINCIPAL')
+@require_http_methods(['POST'])
+def block_student(request, pk):
+    student = get_object_or_404(Student, pk=pk)
+    unit = request.POST.get('unit', 'permanent').strip()
+    duration = request.POST.get('duration', '').strip()
+    reason = request.POST.get('reason', '').strip()
+    if _set_block(request, student.user, unit, duration, reason):
+        messages.success(request, f'{student.user.get_full_name()} has been blocked.')
+    return redirect('accounts:manage_students')
+
+
+@role_required('SUPER_ADMIN', 'ADMIN', 'PRINCIPAL')
+@require_http_methods(['POST'])
+def unblock_student(request, pk):
+    student = get_object_or_404(Student, pk=pk)
+    student.user.is_blocked = False
+    student.user.blocked_until = None
+    student.user.block_reason = ''
+    student.user.save(update_fields=['is_blocked', 'blocked_until', 'block_reason'])
+    messages.success(request, f'{student.user.get_full_name()} has been unblocked.')
+    return redirect('accounts:manage_students')
+
+
+@role_required('SUPER_ADMIN', 'ADMIN', 'PRINCIPAL')
+@require_http_methods(['POST'])
+def block_teacher(request, pk):
+    from teachers.models import Teacher
+
+    teacher = get_object_or_404(Teacher, pk=pk)
+    unit = request.POST.get('unit', 'permanent').strip()
+    duration = request.POST.get('duration', '').strip()
+    reason = request.POST.get('reason', '').strip()
+    if _set_block(request, teacher.user, unit, duration, reason):
+        messages.success(request, f'{teacher.user.get_full_name()} has been blocked.')
+    return redirect('accounts:manage_teachers')
+
+
+@role_required('SUPER_ADMIN', 'ADMIN', 'PRINCIPAL')
+@require_http_methods(['POST'])
+def unblock_teacher(request, pk):
+    from teachers.models import Teacher
+
+    teacher = get_object_or_404(Teacher, pk=pk)
+    teacher.user.is_blocked = False
+    teacher.user.blocked_until = None
+    teacher.user.block_reason = ''
+    teacher.user.save(update_fields=['is_blocked', 'blocked_until', 'block_reason'])
+    messages.success(request, f'{teacher.user.get_full_name()} has been unblocked.')
+    return redirect('accounts:manage_teachers')
 
 
 # ============================================================
