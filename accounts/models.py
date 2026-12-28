@@ -24,6 +24,9 @@ class User(AbstractBaseUser, PermissionsMixin):
     avatar     = models.ImageField(upload_to='avatars/', null=True, blank=True)
     is_active  = models.BooleanField(default=True)
     is_staff   = models.BooleanField(default=False)
+    is_blocked = models.BooleanField(default=False)
+    blocked_until = models.DateTimeField(null=True, blank=True)
+    block_reason = models.TextField(blank=True)
     date_joined = models.DateTimeField(default=timezone.now)
 
     objects = UserManager()
@@ -42,6 +45,13 @@ class User(AbstractBaseUser, PermissionsMixin):
 
     def get_short_name(self):
         return self.first_name
+
+    def is_currently_blocked(self):
+        if not self.is_blocked:
+            return False
+        if self.blocked_until is None:
+            return True
+        return self.blocked_until > timezone.now()
 
     @property
     def is_super_admin(self): return self.role == self.Role.SUPER_ADMIN

@@ -1,6 +1,10 @@
 from django.contrib.auth import get_user_model
+from django.contrib import admin
+from django.test import RequestFactory
 from django.test import TestCase
 from django.urls import reverse
+
+from .models import Student
 
 
 class CustomAdminTemplateTests(TestCase):
@@ -51,3 +55,42 @@ class CustomAdminTemplateTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertTemplateUsed(response, 'admin/login.html')
+
+
+class StudentAdminDeleteTests(TestCase):
+    def setUp(self):
+        self.student_admin = admin.site._registry[Student]
+        self.request = RequestFactory().get('/')
+
+    def create_student(self, email):
+        return get_user_model().objects.create_user(
+            email=email,
+            password='test-password',
+            first_name='Student',
+            role='STUDENT',
+        )
+
+    def test_delete_model_deactivates_user_and_removes_profile(self):
+        student_user = self.create_student('delete-one@example.com')
+        student = student_user.student_profile
+
+        self.student_admin.delete_model(self.request, student)
+
+        student_user.refresh_from_db()
+        self.assertFalse(student_user.is_active)
+        self.assertFalse(Student.objects.filter(pk=student.pk).exists())
+
+    def test_delete_queryset_deactivates_users_and_removes_profiles(self):
+        first_user = self.create_student('delete-two@example.com')
+        second_user = self.create_student('delete-three@example.com')
+        queryset = Student.objects.filter(
+            user__in=[first_user, second_user]
+        )
+
+        self.student_admin.delete_queryset(self.request, queryset)
+
+        first_user.refresh_from_db()
+        second_user.refresh_from_db()
+        self.assertFalse(first_user.is_active)
+        self.assertFalse(second_user.is_active)
+        self.assertFalse(Student.objects.filter(user__in=[first_user, second_user]).exists())

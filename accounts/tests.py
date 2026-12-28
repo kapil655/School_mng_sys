@@ -1,7 +1,8 @@
 import json
-from datetime import date
+from datetime import date, timedelta
 
 from django.test import TestCase
+from django.test.utils import override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -323,3 +324,103 @@ class RoleDashboardRoutingTests(TestCase):
                 response = self.client.get(dashboard_url)
                 self.assertEqual(response.status_code, 200)
                 self.assertContains(response, heading)
+
+
+@override_settings(SECURE_SSL_REDIRECT=False)
+class UserListTests(TestCase):
+    def test_user_list_excludes_inactive_orphaned_and_blank_roll_students(self):
+        admin = User.objects.create_user(
+            email='user-list-admin@example.com',
+            password='AdminPass!123',
+            first_name='Admin',
+            role='ADMIN',
+        )
+        active_student = User.objects.create_user(
+            email='active-student@example.com',
+            password='StudentPass!123',
+            first_name='Active',
+            role='STUDENT',
+        )
+        inactive_student = User.objects.create_user(
+            email='inactive-student@example.com',
+            password='StudentPass!123',
+            first_name='Inactive',
+            role='STUDENT',
+        )
+        inactive_student.is_active = False
+        inactive_student.save(update_fields=['is_active'])
+
+        orphaned_student = User.objects.create_user(
+            email='orphaned-student@example.com',
+            password='StudentPass!123',
+            first_name='Orphaned',
+            role='STUDENT',
+        )
+        orphaned_student.student_profile.delete()
+
+        stale_student = User.objects.create_user(
+            email='stale-student@example.com',
+            password='StudentPass!123',
+            first_name='Stale',
+            role='STUDENT',
+        )
+        Student.objects.filter(user=stale_student).update(roll_number='')
+
+        self.client.force_login(admin)
+        response = self.client.get(
+            reverse('accounts:user_list'),
+            {'role': 'STUDENT'},
+        )
+
+        user_ids = set(response.context['users'].values_list('id', flat=True))
+        self.assertEqual(user_ids, {active_student.id})
+
+    def test_block_unblock_and_remove_user_actions(self):
+        admin = User.objects.create_user(
+            email='user-actions-admin@example.com',
+            password='AdminPass!123',
+            first_name='Admin',
+            role='ADMIN',
+        )
+        student = User.objects.create_user(
+            email='user-actions-student@example.com',
+            password='StudentPass!123',
+            first_name='Student',
+            role='STUDENT',
+        )
+        self.client.force_login(admin)
+
+        before = timezone.now()
+        response = self.client.post(
+            reverse('accounts:block_user', args=[student.id]),
+            {'duration': '2', 'unit': 'days', 'reason': 'Policy violation'},
+        )
+        self.assertRedirects(response, reverse('accounts:user_list'))
+        student.refresh_from_db()
+        self.assertTrue(student.is_blocked)
+        self.assertEqual(student.block_reason, 'Policy violation')
+        self.assertGreater(student.blocked_until, before + timedelta(days=1))
+        self.assertLess(student.blocked_until, timezone.now() + timedelta(days=2))
+
+        response = self.client.post(
+            reverse('accounts:block_user', args=[student.id]),
+            {'duration': '1', 'unit': 'permanent', 'reason': ''},
+        )
+        self.assertRedirects(response, reverse('accounts:user_list'))
+        student.refresh_from_db()
+        self.assertTrue(student.is_currently_blocked())
+        self.assertIsNone(student.blocked_until)
+
+        response = self.client.post(reverse('accounts:unblock_user', args=[student.id]))
+        self.assertRedirects(response, reverse('accounts:user_list'))
+        student.refresh_from_db()
+        self.assertFalse(student.is_currently_blocked())
+        self.assertFalse(student.is_blocked)
+
+        response = self.client.get(reverse('accounts:remove_user', args=[student.id]))
+        self.assertEqual(response.status_code, 405)
+        self.assertTrue(User.objects.filter(pk=student.id).exists())
+
+        response = self.client.post(reverse('accounts:remove_user', args=[student.id]))
+        self.assertRedirects(response, reverse('accounts:user_list'))
+        self.assertFalse(User.objects.filter(pk=student.id).exists())

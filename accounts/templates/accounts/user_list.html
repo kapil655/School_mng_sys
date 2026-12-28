@@ -5,7 +5,7 @@
 <h4>All Users</h4>
 <table class="table table-striped bg-white">
     <thead>
-        <tr><th>#</th><th>Name</th><th>Email</th><th>Role</th><th>Active</th></tr>
+        <tr><th>#</th><th>Name</th><th>Email</th><th>Role</th><th>Active</th><th>Actions</th></tr>
     </thead>
     <tbody>
         {% for u in users %}
@@ -14,11 +14,90 @@
                 <td>{{ u.get_full_name }}</td>
                 <td>{{ u.email }}</td>
                 <td><span class="badge bg-secondary">{{ u.get_role_display }}</span></td>
-                <td>{{ u.is_active|yesno:"✅,❌" }}</td>
+                <td>
+                    {% if u.is_currently_blocked %}
+                        {% if u.blocked_until %}
+                            <span class="badge bg-danger">Blocked until {{ u.blocked_until|date:"M d, Y H:i" }}</span>
+                        {% else %}
+                            <span class="badge bg-danger">Blocked Permanently</span>
+                        {% endif %}
+                    {% elif u.is_active %}
+                        ✅
+                    {% else %}
+                        ❌
+                    {% endif %}
+                </td>
+                <td>
+                    {% if u.is_currently_blocked %}
+                        <form method="post" action="{% url 'accounts:unblock_user' u.id %}" class="d-inline">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-warning btn-sm">Unblock</button>
+                        </form>
+                    {% else %}
+                        <button type="button" class="btn btn-warning btn-sm" data-bs-toggle="modal"
+                                data-bs-target="#blockModal{{ u.id }}">Block</button>
+                    {% endif %}
+                    <form method="post" action="{% url 'accounts:remove_user' u.id %}" class="d-inline"
+                          onsubmit="return confirm('Remove {{ u.get_full_name|escapejs }}?');">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-danger btn-sm">Remove</button>
+                    </form>
+                </td>
             </tr>
         {% empty %}
-            <tr><td colspan="5" class="text-center text-muted">No users yet.</td></tr>
+            <tr><td colspan="6" class="text-center text-muted">No users yet.</td></tr>
         {% endfor %}
     </tbody>
 </table>
+
+{% for u in users %}
+    {% if not u.is_currently_blocked %}
+        <div class="modal fade" id="blockModal{{ u.id }}" tabindex="-1"
+             aria-labelledby="blockModalLabel{{ u.id }}" aria-hidden="true">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <form method="post" action="{% url 'accounts:block_user' u.id %}">
+                        {% csrf_token %}
+                        <div class="modal-header">
+                            <h5 class="modal-title" id="blockModalLabel{{ u.id }}">
+                                Block {{ u.get_full_name }}
+                            </h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal"
+                                    aria-label="Close"></button>
+                        </div>
+                        <div class="modal-body">
+                            <div class="row g-2">
+                                <div class="col-5">
+                                    <label class="form-label" for="duration{{ u.id }}">Duration</label>
+                                    <input type="number" class="form-control" id="duration{{ u.id }}"
+                                           name="duration" min="1" value="1" required>
+                                </div>
+                                <div class="col-7">
+                                    <label class="form-label" for="unit{{ u.id }}">Unit</label>
+                                    <select class="form-select" id="unit{{ u.id }}" name="unit" required>
+                                        <option value="hours">Hours</option>
+                                        <option value="days" selected>Days</option>
+                                        <option value="weeks">Weeks</option>
+                                        <option value="months">Months</option>
+                                        <option value="years">Years</option>
+                                        <option value="permanent">Permanent</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="mt-3">
+                                <label class="form-label" for="reason{{ u.id }}">Reason (optional)</label>
+                                <textarea class="form-control" id="reason{{ u.id }}" name="reason"
+                                          rows="3"></textarea>
+                            </div>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                            <button type="submit" class="btn btn-warning">Block User</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    {% endif %}
+{% endfor %}
 {% endblock %}

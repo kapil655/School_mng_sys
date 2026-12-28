@@ -21,6 +21,9 @@ urlpatterns = [
 
     # Users (admin)
     path('users/',           views.user_list,       name='user_list'),
+    path('users/<int:user_id>/block/', views.block_user, name='block_user'),
+    path('users/<int:user_id>/unblock/', views.unblock_user, name='unblock_user'),
+    path('users/<int:user_id>/remove/', views.remove_user, name='remove_user'),
 
     # Parent portal
     path('parent/dashboard/',                   views.parent_dashboard,     name='parent_dashboard'),

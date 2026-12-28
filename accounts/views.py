@@ -1,4 +1,5 @@
 from decimal import Decimal, InvalidOperation
+from datetime import timedelta
 import json
 
 from django.contrib import messages
@@ -13,6 +14,7 @@ from django.db.models import Avg, Count, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods
+from dateutil.relativedelta import relativedelta
 
 from academics.models import AcademicYear, Class, ClassSubject, Subject
 from students.models import Student
@@ -716,7 +718,13 @@ def user_list(request):
     role = request.GET.get('role', '').strip()
     search = request.GET.get('q', '').strip()
 
-    users = User.objects.all().order_by('role', 'first_name')
+    users = User.objects.filter(is_active=True).exclude(
+        role='STUDENT',
+        student_profile__roll_number__isnull=True,
+    ).exclude(
+        role='STUDENT',
+        student_profile__roll_number='',
+    ).order_by('role', 'first_name')
     if role:
         users = users.filter(role=role)
     if search:
@@ -733,6 +741,72 @@ def user_list(request):
         'selected_role': role,
         'search': search,
     })
+
+
+@role_required('SUPER_ADMIN', 'ADMIN')
+@require_http_methods(['POST'])
+def block_user(request, user_id):
+    user = get_object_or_404(User, pk=user_id)
+    duration = request.POST.get('duration', '').strip()
+    unit = request.POST.get('unit', '').strip()
+    reason = request.POST.get('reason', '').strip()
+
+    if unit == 'permanent':
+        blocked_until = None
+    else:
+        try:
+            duration = int(duration)
+        except (TypeError, ValueError):
+            messages.error(request, "Duration must be a positive whole number.")
+            return redirect('accounts:user_list')
+
+        if duration <= 0:
+            messages.error(request, "Duration must be a positive whole number.")
+            return redirect('accounts:user_list')
+
+        now = timezone.now()
+        if unit == 'hours':
+            blocked_until = now + timedelta(hours=duration)
+        elif unit == 'days':
+            blocked_until = now + timedelta(days=duration)
+        elif unit == 'weeks':
+            blocked_until = now + timedelta(weeks=duration)
+        elif unit == 'months':
+            blocked_until = now + relativedelta(months=duration)
+        elif unit == 'years':
+            blocked_until = now + relativedelta(years=duration)
+        else:
+            messages.error(request, "Select a valid block duration.")
+            return redirect('accounts:user_list')
+
+    user.is_blocked = True
+    user.blocked_until = blocked_until
+    user.block_reason = reason
+    user.save(update_fields=['is_blocked', 'blocked_until', 'block_reason'])
+    messages.success(request, f"{user.get_full_name()} has been blocked.")
+    return redirect('accounts:user_list')
+
+
+@role_required('SUPER_ADMIN', 'ADMIN')
+@require_http_methods(['POST'])
+def unblock_user(request, user_id):
+    user = get_object_or_404(User, pk=user_id)
+    user.is_blocked = False
+    user.blocked_until = None
+    user.block_reason = ''
+    user.save(update_fields=['is_blocked', 'blocked_until', 'block_reason'])
+    messages.success(request, f"{user.get_full_name()} has been unblocked.")
+    return redirect('accounts:user_list')
+
+
+@role_required('SUPER_ADMIN', 'ADMIN')
+@require_http_methods(['POST'])
+def remove_user(request, user_id):
+    user = get_object_or_404(User, pk=user_id)
+    name = user.get_full_name()
+    user.delete()
+    messages.success(request, f"{name} has been removed.")
+    return redirect('accounts:user_list')
 
 
 @login_required
