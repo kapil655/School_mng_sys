@@ -3,7 +3,7 @@ from django.contrib.auth.forms import AuthenticationForm
 from django.db import transaction
 from django.utils import timezone
 
-from academics.models import AcademicYear, Class, Subject, ClassSubject
+from academics.models import AcademicYear, Class, Subject, ClassSubject, Section
 from students.models import Student
 from teachers.models import Homework, Teacher, Test
 from .models import User, Profile
@@ -232,7 +232,7 @@ class UserForm(forms.ModelForm):
         }
 
 
-class TeacherForm(forms.Form):
+class TeacherForm(forms.ModelForm):
     first_name = forms.CharField(max_length=50, widget=forms.TextInput(attrs={'class': 'form-control'}))
     last_name = forms.CharField(max_length=50, required=False, widget=forms.TextInput(attrs={'class': 'form-control'}))
     email = forms.EmailField(label='Username / Email', widget=forms.EmailInput(attrs={'class': 'form-control'}))
@@ -254,26 +254,26 @@ class TeacherForm(forms.Form):
         widget=forms.SelectMultiple(attrs={'class': 'form-select', 'size': 8}),
     )
 
+    class Meta:
+        model = Teacher
+        fields = [
+            'employee_id', 'qualification', 'joining_date',
+            'assigned_classes',
+        ]
+
     def __init__(self, *args, instance=None, **kwargs):
         super().__init__(*args, **kwargs)
-        self.instance = instance
-        if instance:
+        if instance and instance.pk:
             self.fields['password'].help_text = 'Leave blank to keep the existing password.'
-            self.initial.update({
-                'first_name': instance.user.first_name,
-                'last_name': instance.user.last_name,
-                'email': instance.user.email,
-                'phone': instance.user.phone,
-                'employee_id': instance.employee_id,
-                'qualification': instance.qualification,
-                'joining_date': instance.joining_date,
-                'assigned_classes': instance.assigned_classes.all(),
-            })
+            self.fields['first_name'].initial = instance.user.first_name
+            self.fields['last_name'].initial = instance.user.last_name
+            self.fields['email'].initial = instance.user.email
+            self.fields['phone'].initial = instance.user.phone
 
     def clean_email(self):
         email = self.cleaned_data['email']
         queryset = User.objects.filter(email__iexact=email)
-        if self.instance:
+        if self.instance and self.instance.pk:
             queryset = queryset.exclude(pk=self.instance.user_id)
         if queryset.exists():
             raise forms.ValidationError('A user with this email already exists.')
@@ -282,7 +282,7 @@ class TeacherForm(forms.Form):
     def clean_employee_id(self):
         employee_id = self.cleaned_data['employee_id']
         queryset = Teacher.objects.filter(employee_id__iexact=employee_id)
-        if self.instance:
+        if self.instance and self.instance.pk:
             queryset = queryset.exclude(pk=self.instance.pk)
         if queryset.exists():
             raise forms.ValidationError('A teacher with this employee ID already exists.')
@@ -290,15 +290,15 @@ class TeacherForm(forms.Form):
 
     def clean(self):
         cleaned = super().clean()
-        if not self.instance and not cleaned.get('password'):
+        if not self.instance.pk and not cleaned.get('password'):
             self.add_error('password', 'A password is required when adding a teacher.')
         return cleaned
 
-    def save(self):
+    def save(self, commit=True):
         data = self.cleaned_data
         with transaction.atomic():
-            if self.instance:
-                teacher = self.instance
+            teacher = super().save(commit=False)
+            if teacher.pk:
                 user = teacher.user
                 user.first_name = data['first_name']
                 user.last_name = data['last_name']
@@ -316,18 +316,19 @@ class TeacherForm(forms.Form):
                     phone=data['phone'],
                     role=User.Role.TEACHER,
                 )
-                teacher, _ = Teacher.objects.get_or_create(user=user)
+                teacher = Teacher.objects.get(user=user)
 
             teacher.employee_id = data['employee_id']
             teacher.qualification = data['qualification']
             teacher.joining_date = data['joining_date'] or timezone.localdate()
-            teacher.save()
-            teacher.assigned_classes.set(data['assigned_classes'])
+            if commit:
+                teacher.save()
+                teacher.assigned_classes.set(data['assigned_classes'])
             Profile.objects.get_or_create(user=user)
         return teacher
 
 
-class StudentForm(forms.Form):
+class StudentForm(forms.ModelForm):
     first_name = forms.CharField(max_length=50, widget=forms.TextInput(attrs={'class': 'form-control'}))
     last_name = forms.CharField(max_length=50, required=False, widget=forms.TextInput(attrs={'class': 'form-control'}))
     email = forms.EmailField(label='Username / Email', widget=forms.EmailInput(attrs={'class': 'form-control'}))
@@ -338,7 +339,7 @@ class StudentForm(forms.Form):
         help_text='Leave blank to keep the existing password.',
     )
     section = forms.ModelChoiceField(
-        queryset=Class.objects.none(),
+        queryset=Section.objects.all(),
         required=False,
         widget=forms.Select(attrs={'class': 'form-select'}),
     )
@@ -353,30 +354,29 @@ class StudentForm(forms.Form):
     guardian_phone = forms.CharField(max_length=15, required=False, widget=forms.TextInput(attrs={'class': 'form-control'}))
     is_active = forms.BooleanField(required=False, initial=True, widget=forms.CheckboxInput(attrs={'class': 'form-check-input'}))
 
+    class Meta:
+        model = Student
+        fields = [
+            'section', 'academic_year', 'roll_number', 'admission_date',
+            'guardian_name', 'guardian_phone',
+        ]
+
     def __init__(self, *args, instance=None, **kwargs):
         super().__init__(*args, **kwargs)
-        from academics.models import Section
-        self.fields['section'].queryset = Section.objects.select_related('class_obj').all()
-        self.instance = instance
-        if instance:
-            self.initial.update({
-                'first_name': instance.user.first_name,
-                'last_name': instance.user.last_name,
-                'email': instance.user.email,
-                'phone': instance.user.phone,
-                'section': instance.section,
-                'academic_year': instance.academic_year,
-                'roll_number': instance.roll_number,
-                'admission_date': instance.admission_date,
-                'guardian_name': instance.guardian_name,
-                'guardian_phone': instance.guardian_phone,
-                'is_active': instance.user.is_active,
-            })
+        self.fields['section'].queryset = Section.objects.select_related(
+            'class_obj'
+        ).all()
+        if instance and instance.pk:
+            self.fields['first_name'].initial = instance.user.first_name
+            self.fields['last_name'].initial = instance.user.last_name
+            self.fields['email'].initial = instance.user.email
+            self.fields['phone'].initial = instance.user.phone
+            self.fields['is_active'].initial = instance.user.is_active
 
     def clean_email(self):
         email = self.cleaned_data['email']
         queryset = User.objects.filter(email__iexact=email)
-        if self.instance:
+        if self.instance and self.instance.pk:
             queryset = queryset.exclude(pk=self.instance.user_id)
         if queryset.exists():
             raise forms.ValidationError('A user with this email already exists.')
@@ -387,7 +387,7 @@ class StudentForm(forms.Form):
         if not roll_number:
             return ''
         queryset = Student.objects.filter(roll_number__iexact=roll_number)
-        if self.instance:
+        if self.instance and self.instance.pk:
             queryset = queryset.exclude(pk=self.instance.pk)
         if queryset.exists():
             raise forms.ValidationError('A student with this roll number already exists.')
@@ -395,15 +395,15 @@ class StudentForm(forms.Form):
 
     def clean(self):
         cleaned = super().clean()
-        if not self.instance and not cleaned.get('password'):
+        if not self.instance.pk and not cleaned.get('password'):
             self.add_error('password', 'A password is required when adding a student.')
         return cleaned
 
-    def save(self):
+    def save(self, commit=True):
         data = self.cleaned_data
         with transaction.atomic():
-            if self.instance:
-                student = self.instance
+            student = super().save(commit=False)
+            if student.pk:
                 user = student.user
                 user.first_name = data['first_name']
                 user.last_name = data['last_name']
@@ -423,7 +423,7 @@ class StudentForm(forms.Form):
                     role=User.Role.STUDENT,
                     is_active=data['is_active'],
                 )
-                student, _ = Student.objects.get_or_create(user=user)
+                student = Student.objects.get(user=user)
 
             student.section = data['section']
             student.academic_year = data['academic_year']
@@ -431,7 +431,8 @@ class StudentForm(forms.Form):
             student.admission_date = data['admission_date']
             student.guardian_name = data['guardian_name']
             student.guardian_phone = data['guardian_phone']
-            student.save()
+            if commit:
+                student.save()
             Profile.objects.get_or_create(user=user)
         return student
 

@@ -63,24 +63,6 @@ class HomeworkForm(forms.ModelForm):
         }
 
 
-class TestForm(forms.ModelForm):
-    class Meta:
-        model  = Test
-        fields = ['class_subject', 'title', 'date', 'full_marks', 'pass_marks', 'description']
-        widgets = {
-            'class_subject': forms.Select(attrs={'class': 'form-select'}),
-            'title':         forms.TextInput(attrs={'class': 'form-control'}),
-            'date':          forms.DateInput(attrs={'class': 'form-control', 'type': 'date'}),
-            'full_marks':    forms.NumberInput(attrs={'class': 'form-control'}),
-            'pass_marks':    forms.NumberInput(attrs={'class': 'form-control'}),
-            'description':   forms.Textarea(attrs={'class': 'form-control', 'rows': 2}),
-        }
-
-
-# Admin CRUD uses the combined user/profile form from the account app.
-from accounts.forms import TeacherForm
-
-
 class TestMarkForm(forms.ModelForm):
     class Meta:
         model  = TestMark
@@ -111,11 +93,6 @@ class ExamMarkForm(forms.ModelForm):
             'marks':     forms.NumberInput(attrs={'class': 'form-control'}),
             'is_absent': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
         }
-
-
-        from academics.models import ClassSubject, AcademicYear  # add if not already imported
-
-
 class TestForm(forms.ModelForm):
     class Meta:
         model  = Test

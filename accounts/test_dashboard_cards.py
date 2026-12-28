@@ -7,6 +7,7 @@ from django.utils import timezone
 from academics.models import AcademicYear, Class, Section
 from accounts.models import User
 from students.models import Student
+from teachers.models import Teacher
 
 
 class DashboardCardCrudTests(TestCase):
@@ -63,6 +64,28 @@ class DashboardCardCrudTests(TestCase):
         student = Student.objects.get(user__email='new-student@example.com')
         self.assertEqual(student.roll_number, 'R-101')
         self.assertEqual(student.section, section)
+
+    def test_add_teacher_view_creates_user_and_profile(self):
+        response = self.client.post(reverse('accounts:add_teacher'), {
+            'first_name': 'New',
+            'last_name': 'Teacher',
+            'email': 'new-teacher@example.com',
+            'phone': '',
+            'password': 'TeacherPass!123',
+            'employee_id': 'T-NEW-001',
+            'qualification': 'M.Ed.',
+            'joining_date': '2026-07-01',
+            'assigned_classes': [],
+        })
+
+        self.assertRedirects(
+            response,
+            reverse('accounts:manage_teachers'),
+            fetch_redirect_response=False,
+        )
+        teacher = Teacher.objects.get(user__email='new-teacher@example.com')
+        self.assertEqual(teacher.employee_id, 'T-NEW-001')
+        self.assertTrue(teacher.user.is_active)
 
     def test_block_student_supports_temporary_duration(self):
         user = User.objects.create_user(

@@ -135,7 +135,7 @@ class LoginTests(TestCase):
 
 
 class AdminDashboardTests(TestCase):
-    def test_stat_cards_link_to_their_management_pages(self):
+    def test_dashboard_has_teachers_and_students_cards(self):
         admin = User.objects.create_user(
             email='admin-links@example.com',
             password='AdminPass!123',
@@ -147,62 +147,31 @@ class AdminDashboardTests(TestCase):
         response = self.client.get(reverse('accounts:dashboard'))
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(
-            response,
-            f'href="{reverse("accounts:user_list")}?role=STUDENT"',
-        )
-        self.assertContains(
-            response,
-            f'href="{reverse("accounts:user_list")}?role=TEACHER"',
-        )
-        self.assertContains(
-            response,
-            f'href="{reverse("accounts:user_list")}?role=PARENT"',
-        )
-        self.assertContains(
-            response,
-            f'href="{reverse("academics:class_list")}"',
-        )
-        self.assertContains(
-            response,
-            f'href="{reverse("academics:subject_list")}"',
-        )
-        today = response.context['today'].strftime('%Y-%m-%d')
-        self.assertContains(
-            response,
-            f'href="{reverse("attendance:student_list")}?date={today}"',
-        )
-        self.assertContains(
-            response,
-            f'href="{reverse("attendance:teacher_list")}?date={today}"',
-        )
+        for url_name in (
+            'manage_teachers',
+            'all_grades',
+            'all_homework',
+            'all_tests',
+            'manage_students',
+            'add_student',
+        ):
+            self.assertContains(response, f'href="{reverse(f"accounts:{url_name}")}"')
 
-    def test_student_count_uses_enrolled_student_profiles(self):
+    def test_dashboard_replaces_old_admin_statistics(self):
         admin = User.objects.create_user(
             email='admin-count@example.com',
             password='AdminPass!123',
             first_name='Admin',
             role='ADMIN',
         )
-        student_users = [
-            User.objects.create_user(
-                email=f'enrolled-{index}@example.com',
-                password='StudentPass!123',
-                first_name=f'Student {index}',
-                role='STUDENT',
-            )
-            for index in range(6)
-        ]
-        for student_user in student_users[1:]:
-            student_user.student_profile.delete()
-
         self.client.force_login(admin)
         response = self.client.get(reverse('accounts:dashboard'))
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.context['total_students'], 1)
+        self.assertNotContains(response, 'Pending Exam Submissions')
+        self.assertNotContains(response, 'All Modules')
 
-    def test_pending_submission_has_direct_approve_action(self):
+    def test_dashboard_does_not_render_old_submission_actions(self):
         admin = User.objects.create_user(
             email='admin-dashboard@example.com',
             password='AdminPass!123',
@@ -242,11 +211,7 @@ class AdminDashboardTests(TestCase):
         response = self.client.get(reverse('accounts:dashboard'))
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(
-            response,
-            f'action="{reverse("exams:approve", args=[submission.pk])}"',
-        )
-        self.assertContains(response, 'Approve this submission and generate results?')
+        self.assertNotContains(response, 'Approve this submission and generate results?')
 
 
 class RoleDashboardRoutingTests(TestCase):

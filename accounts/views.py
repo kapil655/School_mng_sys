@@ -195,56 +195,7 @@ def dashboard(request):
 # ADMIN DASHBOARD
 # ============================================================
 def _admin_dashboard(request):
-    from academics.models import AcademicYear, Class, Section, Subject
-    from attendance.models import StudentAttendance, TeacherAttendance
-    from exams.models import Result
-    from students.models import Student
-    from teachers.models import ExamMarkSubmission, Teacher
-
-    today = timezone.localdate()
-    current_year = AcademicYear.get_current()
-
-    total_students = Student.objects.filter(user__is_active=True).count()
-    total_teachers = Teacher.objects.count()
-    total_classes = Class.objects.count()
-    total_sections = Section.objects.count()
-    total_subjects = Subject.objects.count()
-
-    total_parents = User.objects.filter(role='PARENT', is_active=True).count()
-    parent_list = Profile.objects.filter(
-        user__role='PARENT'
-    ).select_related('user', 'child').order_by('user__first_name')
-
-    pending_submissions = ExamMarkSubmission.objects.filter(status='SUBMITTED').count()
-    total_published_results = Result.objects.filter(is_published=True).count()
-
-    today_student_att = StudentAttendance.objects.filter(date=today)
-    today_teacher_att = TeacherAttendance.objects.filter(date=today)
-
-    context = {
-        'total_students': total_students,
-        'total_teachers': total_teachers,
-        'total_classes': total_classes,
-        'total_sections': total_sections,
-        'total_subjects': total_subjects,
-        'total_parents': total_parents,
-        'parent_list': parent_list,
-        'current_year': current_year,
-        'pending_submissions': pending_submissions,
-        'total_published_results': total_published_results,
-        'recent_submissions': ExamMarkSubmission.objects.filter(
-            status='SUBMITTED'
-        ).select_related(
-            'class_subject__subject', 'class_subject__class_obj',
-            'academic_year', 'teacher__user'
-        ).order_by('-submitted_at')[:5],
-        'today': today,
-        'student_present_today': today_student_att.filter(status='P').count(),
-        'student_absent_today': today_student_att.filter(status='A').count(),
-        'teacher_present_today': today_teacher_att.filter(status='P').count(),
-        'teacher_absent_today': today_teacher_att.filter(status='A').count(),
-    }
-    return render(request, 'dashboards/admin.html', context)
+    return render(request, 'accounts/dashboard.html')
 
 
 # ============================================================
@@ -321,6 +272,7 @@ def all_grades(request):
         student_count=Count('sections__students', distinct=True),
         teacher_count=Count('class_subjects__teachers', distinct=True),
     ).prefetch_related(
+        'sections',
         'class_subjects__subject',
         'class_subjects__teachers__user',
     ).order_by('order', 'name')
@@ -407,7 +359,10 @@ def all_tests(request):
         'class_subject__subject',
         'teacher__user',
     ).order_by('-date', '-pk')
-    return render(request, 'accounts/all_tests.html', {'tests': tests})
+    return render(request, 'accounts/all_tests.html', {
+        'tests': tests,
+        'today': timezone.localdate(),
+    })
 
 
 @role_required('SUPER_ADMIN', 'ADMIN', 'PRINCIPAL')

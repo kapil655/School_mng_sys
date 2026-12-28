@@ -10,7 +10,3 @@ class StudentProfileForm(forms.ModelForm):
             'guardian_name':  forms.TextInput(attrs={'class': 'form-control'}),
             'guardian_phone': forms.TextInput(attrs={'class': 'form-control'}),
         }
-
-
-# Admin CRUD uses the combined user/profile form from the account app.
-from accounts.forms import StudentForm

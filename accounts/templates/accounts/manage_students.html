@@ -38,10 +38,14 @@
                                 {% csrf_token %}<button class="btn btn-sm btn-outline-success">Unblock</button>
                             </form>
                         {% else %}
-                            <form method="post" action="{% url 'accounts:block_student' student.pk %}" class="d-inline">
-                                {% csrf_token %}<input type="hidden" name="unit" value="permanent">
-                                <button class="btn btn-sm btn-outline-warning">Block</button>
-                            </form>
+                            <button type="button"
+                                    class="btn btn-sm btn-outline-warning"
+                                    data-bs-toggle="modal"
+                                    data-bs-target="#blockStudentModal"
+                                    data-action="{% url 'accounts:block_student' student.pk %}"
+                                    data-name="{{ student.user.get_full_name }}">
+                                Block
+                            </button>
                         {% endif %}
                         <form method="post" action="{% url 'accounts:delete_student' student.pk %}" class="d-inline"
                               onsubmit="return confirm('Remove this student?');">
@@ -56,4 +60,64 @@
         </table>
     </div>
 </div>
+
+<div class="modal fade" id="blockStudentModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form method="post" id="blockStudentForm">
+                {% csrf_token %}
+                <div class="modal-header">
+                    <h5 class="modal-title">Block Student</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <p>Block <strong id="blockStudentName"></strong></p>
+                    <div class="mb-3">
+                        <label class="form-label" for="blockUnit">Duration</label>
+                        <select class="form-select" name="unit" id="blockUnit">
+                            <option value="permanent">Permanent</option>
+                            <option value="hours">Hours</option>
+                            <option value="days">Days</option>
+                            <option value="weeks">Weeks</option>
+                            <option value="months">Months</option>
+                            <option value="years">Years</option>
+                        </select>
+                    </div>
+                    <div class="mb-3" id="blockDurationGroup" hidden>
+                        <label class="form-label" for="blockDuration">Number</label>
+                        <input class="form-control" type="number" min="1" name="duration" id="blockDuration">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="blockReason">Reason</label>
+                        <textarea class="form-control" name="reason" id="blockReason" rows="3"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-warning">Block Student</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const modal = document.getElementById('blockStudentModal');
+    const form = document.getElementById('blockStudentForm');
+    const unit = document.getElementById('blockUnit');
+    const durationGroup = document.getElementById('blockDurationGroup');
+
+    modal.addEventListener('show.bs.modal', function (event) {
+        const button = event.relatedTarget;
+        form.action = button.dataset.action;
+        document.getElementById('blockStudentName').textContent = button.dataset.name;
+    });
+
+    unit.addEventListener('change', function () {
+        durationGroup.hidden = unit.value === 'permanent';
+        document.getElementById('blockDuration').required = unit.value !== 'permanent';
+    });
+});
+</script>
 {% endblock %}
