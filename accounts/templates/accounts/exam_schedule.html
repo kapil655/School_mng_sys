@@ -1,0 +1,36 @@
+{% extends 'accounts/base.html' %}
+{% block title %}Exam Schedule{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h3 class="mb-0">Exam Schedule</h3>
+    {% if editing_schedule %}<a class="btn btn-outline-secondary" href="{% url 'accounts:exam_schedule' %}">Cancel edit</a>{% endif %}
+</div>
+<div class="card shadow-sm mb-4">
+    <div class="card-header bg-dark text-white">{% if editing_schedule %}Edit exam{% else %}Add exam{% endif %}</div>
+    <div class="card-body">
+        <form method="post" action="{% if editing_schedule %}{% url 'accounts:exam_schedule_edit' editing_schedule.pk %}{% else %}{% url 'accounts:exam_schedule_add' %}{% endif %}" novalidate>
+            {% csrf_token %}
+            {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+            <div class="row">
+                {% for field in form %}
+                    <div class="col-md-4 mb-3"><label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% for error in field.errors %}<div class="small text-danger">{{ error }}</div>{% endfor %}</div>
+                {% endfor %}
+            </div>
+            <button class="btn btn-dark">Save exam</button>
+        </form>
+    </div>
+</div>
+<div class="card shadow-sm">
+    <div class="table-responsive"><table class="table table-hover align-middle mb-0">
+        <thead class="table-light"><tr><th>Title</th><th>Grade</th><th>Subject</th><th>Date / Time</th><th>Duration</th><th>Max Marks</th><th>Actions</th></tr></thead>
+        <tbody>
+        {% for schedule in schedules %}
+            <tr><td>{{ schedule.title }}</td><td>{{ schedule.grade }}</td><td>{{ schedule.subject }}</td><td>{{ schedule.exam_date|date:"M d, Y" }} · {{ schedule.start_time|time:"H:i" }}</td><td>{{ schedule.duration }} min</td><td>{{ schedule.max_marks }}</td><td>
+                <a class="btn btn-sm btn-outline-primary" href="{% url 'accounts:exam_schedule_edit' schedule.pk %}">Edit</a>
+                <form method="post" action="{% url 'accounts:exam_schedule_delete' schedule.pk %}" class="d-inline" onsubmit="return confirm('Delete this exam schedule?');">{% csrf_token %}<button class="btn btn-sm btn-outline-danger">Delete</button></form>
+            </td></tr>
+        {% empty %}<tr><td colspan="7" class="text-center text-muted">No exams scheduled.</td></tr>{% endfor %}
+        </tbody>
+    </table></div>
+</div>
+{% endblock %}

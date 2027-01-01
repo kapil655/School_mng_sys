@@ -5,6 +5,30 @@ from academics.models import AcademicYear
 from teachers.models import ExamMarkSubmission
 
 
+class ExamSchedule(models.Model):
+    title = models.CharField(max_length=150)
+    grade = models.ForeignKey(
+        'academics.Class',
+        on_delete=models.CASCADE,
+        related_name='exam_schedules',
+    )
+    subject = models.ForeignKey(
+        'academics.Subject',
+        on_delete=models.CASCADE,
+        related_name='exam_schedules',
+    )
+    exam_date = models.DateField()
+    start_time = models.TimeField()
+    duration = models.PositiveIntegerField(help_text='Duration in minutes')
+    max_marks = models.PositiveIntegerField(default=100)
+
+    class Meta:
+        ordering = ['exam_date', 'start_time', 'grade__order', 'subject__name']
+
+    def __str__(self):
+        return f'{self.title} · {self.grade} · {self.subject}'
+
+
 class Result(models.Model):
     """One result per student per exam submission (per class-subject & year)."""
     student        = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
@@ -21,6 +45,10 @@ class Result(models.Model):
     is_pass        = models.BooleanField(default=True)
     is_published   = models.BooleanField(default=False)
     published_at   = models.DateTimeField(null=True, blank=True)
+    published_by   = models.ForeignKey(settings.AUTH_USER_MODEL,
+                                       on_delete=models.SET_NULL,
+                                       null=True, blank=True,
+                                       related_name='published_results')
     created_at     = models.DateTimeField(auto_now_add=True)
     updated_at     = models.DateTimeField(auto_now=True)
 
@@ -46,10 +74,14 @@ class Result(models.Model):
         self.grade = _grade_from_percentage(self.percentage)
         self.is_pass = self.obtained_marks >= self.submission.class_subject.pass_marks
 
-    def publish(self):
+    def publish(self, published_by=None):
         self.is_published = True
         self.published_at = timezone.now()
-        self.save(update_fields=['is_published', 'published_at'])
+        if published_by is not None:
+            self.published_by = published_by
+            self.save(update_fields=['is_published', 'published_at', 'published_by'])
+        else:
+            self.save(update_fields=['is_published', 'published_at'])
 
     def save(self, *args, **kwargs):
         if not self.grade:

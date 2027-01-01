@@ -4,6 +4,8 @@ from django.db import transaction
 from django.utils import timezone
 
 from academics.models import AcademicYear, Class, Subject, ClassSubject, Section
+from exams.models import ExamSchedule, Result
+from notices.models import Notice, SchoolEvent
 from students.models import Student
 from teachers.models import Homework, Teacher, Test
 from .models import User, Profile
@@ -484,4 +486,120 @@ class TestForm(forms.ModelForm):
             'full_marks': forms.NumberInput(attrs={'class': 'form-control'}),
             'pass_marks': forms.NumberInput(attrs={'class': 'form-control'}),
             'description': forms.Textarea(attrs={'class': 'form-control', 'rows': 3}),
+        }
+
+
+class MarksForm(forms.ModelForm):
+    class Meta:
+        model = Result
+        fields = ['student', 'submission', 'obtained_marks', 'total_marks']
+        widgets = {
+            'student': forms.Select(attrs={'class': 'form-select'}),
+            'submission': forms.Select(attrs={'class': 'form-select'}),
+            'obtained_marks': forms.NumberInput(attrs={'class': 'form-control', 'min': '0', 'step': '0.01'}),
+            'total_marks': forms.NumberInput(attrs={'class': 'form-control', 'min': '1', 'step': '0.01'}),
+        }
+
+    def clean(self):
+        cleaned = super().clean()
+        obtained = cleaned.get('obtained_marks')
+        total = cleaned.get('total_marks')
+        if total is not None and total <= 0:
+            self.add_error('total_marks', 'Maximum marks must be greater than zero.')
+        if obtained is not None and obtained < 0:
+            self.add_error('obtained_marks', 'Obtained marks cannot be negative.')
+        if obtained is not None and total is not None and obtained > total:
+            self.add_error('obtained_marks', 'Obtained marks cannot exceed maximum marks.')
+        return cleaned
+
+    def save(self, commit=True):
+        result = super().save(commit=False)
+        total = result.total_marks
+        result.percentage = result.obtained_marks / total * 100 if total else 0
+        result.grade = _grade_from_percentage(result.percentage)
+        result.is_pass = result.obtained_marks >= result.submission.class_subject.pass_marks
+        if commit:
+            result.save()
+        return result
+
+
+def _grade_from_percentage(percentage):
+    if percentage >= 90:
+        return 'A+'
+    if percentage >= 80:
+        return 'A'
+    if percentage >= 70:
+        return 'B+'
+    if percentage >= 60:
+        return 'B'
+    if percentage >= 50:
+        return 'C'
+    if percentage >= 40:
+        return 'D'
+    return 'F'
+
+
+class NoticeForm(forms.ModelForm):
+    expires_at = forms.DateTimeField(
+        required=False,
+        widget=forms.DateTimeInput(
+            attrs={'class': 'form-control', 'type': 'datetime-local'},
+            format='%Y-%m-%dT%H:%M',
+        ),
+        input_formats=['%Y-%m-%dT%H:%M'],
+    )
+
+    class Meta:
+        model = Notice
+        fields = [
+            'title', 'content', 'audience', 'target_grade',
+            'expires_at', 'is_active', 'is_pinned',
+        ]
+        widgets = {
+            'title': forms.TextInput(attrs={'class': 'form-control'}),
+            'content': forms.Textarea(attrs={'class': 'form-control', 'rows': 5}),
+            'audience': forms.Select(attrs={'class': 'form-select'}),
+            'target_grade': forms.Select(attrs={'class': 'form-select'}),
+            'expires_at': forms.DateTimeInput(attrs={'class': 'form-control', 'type': 'datetime-local'}, format='%Y-%m-%dT%H:%M'),
+            'is_active': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
+            'is_pinned': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
+        }
+
+
+class ExamScheduleForm(forms.ModelForm):
+    class Meta:
+        model = ExamSchedule
+        fields = ['title', 'grade', 'subject', 'exam_date', 'start_time', 'duration', 'max_marks']
+        widgets = {
+            'title': forms.TextInput(attrs={'class': 'form-control'}),
+            'grade': forms.Select(attrs={'class': 'form-select'}),
+            'subject': forms.Select(attrs={'class': 'form-select'}),
+            'exam_date': forms.DateInput(attrs={'class': 'form-control', 'type': 'date'}),
+            'start_time': forms.TimeInput(attrs={'class': 'form-control', 'type': 'time'}),
+            'duration': forms.NumberInput(attrs={'class': 'form-control', 'min': '1'}),
+            'max_marks': forms.NumberInput(attrs={'class': 'form-control', 'min': '1'}),
+        }
+
+    def clean_duration(self):
+        duration = self.cleaned_data['duration']
+        if duration < 1:
+            raise forms.ValidationError('Duration must be at least one minute.')
+        return duration
+
+    def clean_max_marks(self):
+        max_marks = self.cleaned_data['max_marks']
+        if max_marks < 1:
+            raise forms.ValidationError('Maximum marks must be at least one.')
+        return max_marks
+
+
+class SchoolEventForm(forms.ModelForm):
+    class Meta:
+        model = SchoolEvent
+        fields = ['title', 'description', 'event_date', 'event_type']
+        widgets = {
+            'title': forms.TextInput(attrs={'class': 'form-control'}),
+            'description': forms.Textarea(attrs={'class': 'form-control', 'rows': 4}),
+            'event_date': forms.DateInput(attrs={'class': 'form-control', 'type': 'date'}),
+            'event_type': forms.Select(attrs={'class': 'form-select'}),
         }

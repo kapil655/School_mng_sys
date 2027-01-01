@@ -1,0 +1,51 @@
+{% extends 'accounts/base.html' %}
+{% block title %}Schedule Periods{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h3 class="mb-0">Schedule Periods</h3>
+    {% if editing_period %}<a class="btn btn-outline-secondary" href="{% url 'accounts:schedule_periods' %}">Cancel edit</a>{% endif %}
+</div>
+<div class="card shadow-sm mb-4">
+    <div class="card-header bg-dark text-white">{% if editing_period %}Edit period{% else %}Add period{% endif %}</div>
+    <div class="card-body">
+        <form method="post" action="{% if editing_period %}{% url 'accounts:period_edit' editing_period.pk %}{% else %}{% url 'accounts:period_add' %}{% endif %}" novalidate>
+            {% csrf_token %}
+            {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+            <div class="row">
+                {% for field in form %}
+                    <div class="col-md-4 mb-3">
+                        <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                        {{ field }}
+                        {% for error in field.errors %}<div class="small text-danger">{{ error }}</div>{% endfor %}
+                    </div>
+                {% endfor %}
+            </div>
+            <button class="btn btn-dark">Save period</button>
+        </form>
+    </div>
+</div>
+<div class="card shadow-sm">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light"><tr><th>Day</th><th>#</th><th>Time</th><th>Grade / Section</th><th>Subject</th><th>Teacher</th><th>Actions</th></tr></thead>
+            <tbody>
+            {% for period in periods %}
+                <tr>
+                    <td>{{ period.get_day_display }}</td><td>{{ period.order }}</td>
+                    <td>{{ period.start_time|time:"H:i" }}–{{ period.end_time|time:"H:i" }}</td>
+                    <td>{{ period.class_obj|default:"—" }}{% if period.section %} / {{ period.section.name }}{% endif %}</td>
+                    <td>{{ period.subject|default:"—" }}</td>
+                    <td>{{ period.teacher.user.get_full_name|default:"—" }}</td>
+                    <td>
+                        <a class="btn btn-sm btn-outline-primary" href="{% url 'accounts:period_edit' period.pk %}">Edit</a>
+                        <form method="post" action="{% url 'accounts:period_delete' period.pk %}" class="d-inline" onsubmit="return confirm('Delete this period?');">
+                            {% csrf_token %}<button class="btn btn-sm btn-outline-danger">Delete</button>
+                        </form>
+                    </td>
+                </tr>
+            {% empty %}<tr><td colspan="7" class="text-center text-muted">No periods scheduled.</td></tr>{% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

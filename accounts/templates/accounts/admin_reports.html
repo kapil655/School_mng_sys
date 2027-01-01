@@ -1,0 +1,21 @@
+{% extends 'accounts/base.html' %}
+{% block title %}System Reports{% endblock %}
+{% block content %}
+<h3 class="mb-3">System Reports</h3>
+<div class="row g-3">
+    <div class="col-sm-6 col-lg-4"><div class="card shadow-sm h-100"><div class="card-body"><div class="text-muted">Students</div><strong class="fs-2">{{ student_count }}</strong></div></div></div>
+    <div class="col-sm-6 col-lg-4"><div class="card shadow-sm h-100"><div class="card-body"><div class="text-muted">Teachers</div><strong class="fs-2">{{ teacher_count }}</strong></div></div></div>
+    <div class="col-sm-6 col-lg-4"><div class="card shadow-sm h-100"><div class="card-body"><div class="text-muted">Homework assignments</div><strong class="fs-2">{{ homework_count }}</strong></div></div></div>
+    <div class="col-sm-6 col-lg-4"><div class="card shadow-sm h-100"><div class="card-body"><div class="text-muted">Tests</div><strong class="fs-2">{{ test_count }}</strong></div></div></div>
+    <div class="col-sm-6 col-lg-4"><div class="card shadow-sm h-100"><div class="card-body"><div class="text-muted">Scheduled exams</div><strong class="fs-2">{{ exam_count }}</strong></div></div></div>
+    <div class="col-sm-6 col-lg-4"><div class="card shadow-sm h-100"><div class="card-body"><div class="text-muted">Published results</div><strong class="fs-2">{{ published_results }}</strong></div></div></div>
+    <div class="col-sm-6 col-lg-4"><div class="card shadow-sm h-100"><div class="card-body"><div class="text-muted">Active notices</div><strong class="fs-2">{{ notice_count }}</strong></div></div></div>
+    <div class="col-sm-6 col-lg-4"><div class="card shadow-sm h-100"><div class="card-body"><div class="text-muted">Blocked users</div><strong class="fs-2 text-danger">{{ blocked_count }}</strong></div></div></div>
+</div>
+<div class="mt-4 d-flex gap-2 flex-wrap">
+    <a class="btn btn-outline-primary" href="{% url 'reports:dashboard' %}">Detailed reports</a>
+    <a class="btn btn-outline-primary" href="{% url 'reports:attendance_csv' %}">Download attendance CSV</a>
+    <a class="btn btn-outline-primary" href="{% url 'reports:fees_csv' %}">Download fees CSV</a>
+    <a class="btn btn-outline-primary" href="{% url 'reports:results_csv' %}">Download results CSV</a>
+</div>
+{% endblock %}

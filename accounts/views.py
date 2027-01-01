@@ -12,6 +12,7 @@ from django.core.serializers.json import DjangoJSONEncoder
 from django.db import IntegrityError, transaction
 from django.db.models import Avg, Count, Q
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 from dateutil.relativedelta import relativedelta
@@ -23,9 +24,11 @@ from .decorators import role_required
 from .forms import (
     LoginForm, ProfileForm, RegisterForm, UserForm,
     get_teacher_class_subjects, TeacherForm, StudentForm,
-    GradeForm, HomeworkForm, TestForm,
+    GradeForm, HomeworkForm, TestForm, MarksForm,
+    NoticeForm, ExamScheduleForm, SchoolEventForm,
 )
 from .models import Profile, User
+from timetable.forms import PeriodForm
 
 
 # ============================================================
@@ -195,7 +198,291 @@ def dashboard(request):
 # ADMIN DASHBOARD
 # ============================================================
 def _admin_dashboard(request):
-    return render(request, 'accounts/dashboard.html')
+    from notices.models import Notice
+
+    active_notices = Notice.objects.filter(is_active=True).filter(
+        Q(expires_at__isnull=True) | Q(expires_at__gt=timezone.now())
+    ).order_by('-is_pinned', '-date_posted')[:5]
+    return render(request, 'accounts/dashboard.html', {
+        'active_notices': active_notices,
+    })
+
+
+@role_required('SUPER_ADMIN', 'ADMIN', 'PRINCIPAL')
+def schedule_periods(request, pk=None):
+    from timetable.models import Period, TimetableEntry
+
+    period = get_object_or_404(Period, pk=pk) if pk else None
+    form = PeriodForm(request.POST or None, instance=period)
+    if request.method == 'POST' and form.is_valid():
+        if period:
+            TimetableEntry.objects.filter(period=period).delete()
+        period = form.save()
+        if all((period.academic_year_id, period.section_id, period.subject_id)):
+            TimetableEntry.objects.update_or_create(
+                academic_year=period.academic_year,
+                section=period.section,
+                day=period.day,
+                period=period,
+                defaults={
+                    'class_obj': period.class_obj,
+                    'subject': period.subject,
+                    'teacher': period.teacher,
+                },
+            )
+        messages.success(request, 'Period saved successfully.')
+        return redirect('accounts:schedule_periods')
+
+    periods = Period.objects.select_related(
+        'class_obj', 'section', 'subject', 'teacher__user', 'academic_year'
+    ).order_by('day', 'order', 'start_time')
+    return render(request, 'accounts/schedule_periods.html', {
+        'form': form,
+        'periods': periods,
+        'editing_period': period,
+    })
+
+
+@role_required('SUPER_ADMIN', 'ADMIN', 'PRINCIPAL')
+@require_http_methods(['POST'])
+def delete_period(request, pk):
+    from timetable.models import Period
+
+    period = get_object_or_404(Period, pk=pk)
+    period.delete()
+    messages.success(request, 'Period deleted.')
+    return redirect('accounts:schedule_periods')
+
+
+@role_required('SUPER_ADMIN', 'ADMIN', 'PRINCIPAL')
+def publish_marks(request):
+    from exams.models import Result
+    from teachers.models import ExamMarkSubmission
+
+    results = Result.objects.select_related(
+        'student', 'submission__class_subject__class_obj',
+        'submission__class_subject__subject', 'submission__teacher__user',
+    ).filter(
+        submission__status=ExamMarkSubmission.Status.APPROVED,
+    ).order_by('submission__exam_name', 'student__first_name')
+    selected_grade = request.GET.get('grade', '').strip()
+    selected_exam = request.GET.get('exam', '').strip()
+    if selected_grade.isdigit():
+        results = results.filter(
+            submission__class_subject__class_obj_id=selected_grade
+        )
+    if selected_exam.isdigit():
+        results = results.filter(submission_id=selected_exam)
+
+    if request.method == 'POST':
+        selected_grade = request.POST.get('grade', '').strip()
+        selected_exam = request.POST.get('exam', '').strip()
+        if (
+            (selected_grade and not selected_grade.isdigit())
+            or (selected_exam and not selected_exam.isdigit())
+        ):
+            messages.error(request, 'Select a valid grade and exam filter.')
+            return redirect('accounts:publish_marks')
+        filters = {}
+        if selected_grade.isdigit():
+            filters['class_subject__class_obj_id'] = selected_grade
+        if selected_exam.isdigit():
+            filters['pk'] = selected_exam
+        submissions = ExamMarkSubmission.objects.filter(
+            status=ExamMarkSubmission.Status.APPROVED,
+            **filters,
+        )
+        action = request.POST.get('action')
+        if action == 'publish_all':
+            eligible = Result.objects.filter(
+                submission__in=submissions,
+                is_published=False,
+            )
+            published_count = eligible.update(
+                is_published=True,
+                published_at=timezone.now(),
+                published_by=request.user,
+            )
+            if published_count:
+                messages.success(request, f'Published {published_count} result(s).')
+            else:
+                messages.info(request, 'There are no approved unpublished results to publish.')
+            return redirect(
+                f"{reverse('accounts:publish_marks')}?grade={selected_grade}&exam={selected_exam}"
+            )
+
+        result_id = request.POST.get('result_id', '').strip()
+        result = get_object_or_404(Result, pk=result_id, is_published=False)
+        if result.submission.status != ExamMarkSubmission.Status.APPROVED:
+            messages.error(request, 'Only results from approved submissions can be edited.')
+            return redirect('accounts:publish_marks')
+        form = MarksForm(request.POST, instance=result)
+        if form.is_valid():
+            form.save()
+            messages.success(request, 'Marks updated successfully.')
+            return redirect(
+                f"{reverse('accounts:publish_marks')}?grade={selected_grade}&exam={selected_exam}"
+            )
+        rows = [{
+            'result': item,
+            'form': form if item.pk == result.pk else MarksForm(instance=item),
+        } for item in results]
+    else:
+        rows = [{'result': item, 'form': MarksForm(instance=item)} for item in results]
+
+    return render(request, 'accounts/publish_marks.html', {
+        'rows': rows,
+        'grades': Class.objects.all(),
+        'exams': ExamMarkSubmission.objects.filter(
+            status=ExamMarkSubmission.Status.APPROVED
+        ).select_related('class_subject__class_obj').order_by('-created_at'),
+        'selected_grade': selected_grade,
+        'selected_exam': selected_exam,
+    })
+
+
+@role_required('SUPER_ADMIN', 'ADMIN', 'PRINCIPAL')
+def make_notices(request, pk=None):
+    from notices.models import Notice
+
+    notice = get_object_or_404(Notice, pk=pk) if pk else None
+    form = NoticeForm(request.POST or None, instance=notice)
+    if request.method == 'POST' and form.is_valid():
+        item = form.save(commit=False)
+        if not item.pk:
+            item.created_by = request.user
+        item.save()
+        messages.success(request, 'Notice saved successfully.')
+        return redirect('accounts:make_notices')
+    notices = Notice.objects.select_related('target_grade', 'created_by').order_by(
+        '-is_pinned', '-date_posted'
+    )
+    return render(request, 'accounts/make_notices.html', {
+        'form': form,
+        'notices': notices,
+        'editing_notice': notice,
+    })
+
+
+@role_required('SUPER_ADMIN', 'ADMIN', 'PRINCIPAL')
+@require_http_methods(['POST'])
+def delete_notice(request, pk):
+    from notices.models import Notice
+
+    notice = get_object_or_404(Notice, pk=pk)
+    notice.delete()
+    messages.success(request, 'Notice deleted.')
+    return redirect('accounts:make_notices')
+
+
+@role_required('SUPER_ADMIN', 'ADMIN', 'PRINCIPAL')
+@require_http_methods(['POST'])
+def toggle_notice_pin(request, pk):
+    from notices.models import Notice
+
+    notice = get_object_or_404(Notice, pk=pk)
+    notice.is_pinned = not notice.is_pinned
+    notice.save(update_fields=['is_pinned'])
+    messages.success(request, 'Notice pin updated.')
+    return redirect('accounts:make_notices')
+
+
+@role_required('SUPER_ADMIN', 'ADMIN', 'PRINCIPAL')
+def exam_schedule(request, pk=None):
+    from exams.models import ExamSchedule
+
+    schedule = get_object_or_404(ExamSchedule, pk=pk) if pk else None
+    form = ExamScheduleForm(request.POST or None, instance=schedule)
+    if request.method == 'POST' and form.is_valid():
+        form.save()
+        messages.success(request, 'Exam schedule saved successfully.')
+        return redirect('accounts:exam_schedule')
+    schedules = ExamSchedule.objects.select_related('grade', 'subject')
+    return render(request, 'accounts/exam_schedule.html', {
+        'form': form,
+        'schedules': schedules,
+        'editing_schedule': schedule,
+    })
+
+
+@role_required('SUPER_ADMIN', 'ADMIN', 'PRINCIPAL')
+@require_http_methods(['POST'])
+def delete_exam_schedule(request, pk):
+    from exams.models import ExamSchedule
+
+    get_object_or_404(ExamSchedule, pk=pk).delete()
+    messages.success(request, 'Exam schedule deleted.')
+    return redirect('accounts:exam_schedule')
+
+
+@role_required('SUPER_ADMIN', 'ADMIN', 'PRINCIPAL')
+def attendance_overview(request):
+    from attendance.models import StudentAttendance
+
+    grades = Class.objects.annotate(
+        total=Count('sections__attendances'),
+        present=Count('sections__attendances', filter=Q(sections__attendances__status='P')),
+        absent=Count('sections__attendances', filter=Q(sections__attendances__status='A')),
+        late=Count('sections__attendances', filter=Q(sections__attendances__status='L')),
+    ).order_by('order', 'name')
+    today = timezone.localdate()
+    today_records = StudentAttendance.objects.filter(date=today)
+    return render(request, 'accounts/attendance_overview.html', {
+        'grades': grades,
+        'today': today,
+        'today_present': today_records.filter(status='P').count(),
+        'today_absent': today_records.filter(status='A').count(),
+        'today_late': today_records.filter(status='L').count(),
+        'today_total': today_records.count(),
+    })
+
+
+@role_required('SUPER_ADMIN', 'ADMIN', 'PRINCIPAL')
+def school_events(request, pk=None):
+    from notices.models import SchoolEvent
+
+    event = get_object_or_404(SchoolEvent, pk=pk) if pk else None
+    form = SchoolEventForm(request.POST or None, instance=event)
+    if request.method == 'POST' and form.is_valid():
+        form.save()
+        messages.success(request, 'School event saved successfully.')
+        return redirect('accounts:school_events')
+    return render(request, 'accounts/school_events.html', {
+        'form': form,
+        'events': SchoolEvent.objects.all(),
+        'editing_event': event,
+    })
+
+
+@role_required('SUPER_ADMIN', 'ADMIN', 'PRINCIPAL')
+@require_http_methods(['POST'])
+def delete_school_event(request, pk):
+    from notices.models import SchoolEvent
+
+    get_object_or_404(SchoolEvent, pk=pk).delete()
+    messages.success(request, 'School event deleted.')
+    return redirect('accounts:school_events')
+
+
+@role_required('SUPER_ADMIN', 'ADMIN', 'PRINCIPAL')
+def admin_reports(request):
+    from exams.models import ExamSchedule, Result
+    from notices.models import Notice
+    from teachers.models import Homework, Teacher, Test
+
+    context = {
+        'student_count': Student.objects.filter(user__role='STUDENT').count(),
+        'teacher_count': Teacher.objects.count(),
+        'homework_count': Homework.objects.count(),
+        'test_count': Test.objects.count(),
+        'exam_count': ExamSchedule.objects.count(),
+        'published_results': Result.objects.filter(is_published=True).count(),
+        'notice_count': Notice.objects.filter(is_active=True).count(),
+        'blocked_count': User.objects.filter(is_blocked=True).filter(
+            Q(blocked_until__isnull=True) | Q(blocked_until__gt=timezone.now())
+        ).count(),
+    }
+    return render(request, 'accounts/admin_reports.html', context)
 
 
 # ============================================================

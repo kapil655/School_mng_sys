@@ -1,0 +1,17 @@
+{% extends 'accounts/base.html' %}
+{% block title %}Attendance Overview{% endblock %}
+{% block content %}
+<h3 class="mb-3">Attendance Overview</h3>
+<div class="row g-3 mb-4">
+    <div class="col-sm-6 col-lg-3"><div class="card shadow-sm h-100"><div class="card-body"><div class="text-muted">Records today · {{ today }}</div><strong class="fs-3">{{ today_total }}</strong></div></div></div>
+    <div class="col-sm-6 col-lg-3"><div class="card shadow-sm h-100"><div class="card-body"><div class="text-muted">Present</div><strong class="fs-3 text-success">{{ today_present }}</strong></div></div></div>
+    <div class="col-sm-6 col-lg-3"><div class="card shadow-sm h-100"><div class="card-body"><div class="text-muted">Absent</div><strong class="fs-3 text-danger">{{ today_absent }}</strong></div></div></div>
+    <div class="col-sm-6 col-lg-3"><div class="card shadow-sm h-100"><div class="card-body"><div class="text-muted">Late</div><strong class="fs-3 text-warning">{{ today_late }}</strong></div></div></div>
+</div>
+<div class="card shadow-sm"><div class="table-responsive"><table class="table table-hover mb-0">
+    <thead class="table-light"><tr><th>Grade</th><th>Total records</th><th>Present</th><th>Absent</th><th>Late</th><th>Present / Total</th></tr></thead>
+    <tbody>{% for grade in grades %}
+        <tr><td>{{ grade.name }}</td><td>{{ grade.total }}</td><td>{{ grade.present }}</td><td>{{ grade.absent }}</td><td>{{ grade.late }}</td><td>{% if grade.total %}{{ grade.present|floatformat:0 }} / {{ grade.total }}{% else %}—{% endif %}</td></tr>
+    {% empty %}<tr><td colspan="6" class="text-center text-muted">No attendance data.</td></tr>{% endfor %}</tbody>
+</table></div></div>
+{% endblock %}

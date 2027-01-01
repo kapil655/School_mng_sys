@@ -21,9 +21,25 @@
 
         {% if user.is_authenticated %}
         <div class="ms-auto d-flex align-items-center gap-2 flex-wrap">
-            <a class="btn btn-sm btn-outline-light" href="{% url 'notifications:list' %}">
-                🔔{% if unread_notification_count %} <span class="badge bg-danger">{{ unread_notification_count }}</span>{% endif %}
-            </a>
+            <div class="dropdown">
+                <button class="btn btn-sm btn-outline-light dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                    🔔{% if active_notice_count %} <span class="badge bg-danger">{{ active_notice_count }}</span>{% endif %}
+                </button>
+                <div class="dropdown-menu dropdown-menu-end p-2" style="min-width:320px;">
+                    <h6 class="dropdown-header">School notices</h6>
+                    {% for notice in navbar_notices %}
+                        <a class="dropdown-item text-wrap" href="{% url 'notices:notice_list' %}">
+                            {% if notice.is_pinned %}<span class="badge bg-warning text-dark me-1">Pinned</span>{% endif %}
+                            <strong>{{ notice.title }}</strong>
+                            <small class="d-block text-muted">{{ notice.content|truncatechars:90 }}</small>
+                        </a>
+                    {% empty %}
+                        <span class="dropdown-item-text text-muted">No active notices.</span>
+                    {% endfor %}
+                    <div class="dropdown-divider"></div>
+                    <a class="dropdown-item" href="{% url 'notifications:list' %}">View notifications</a>
+                </div>
+            </div>
 
             <a class="btn btn-sm btn-outline-light" href="{% url 'accounts:dashboard' %}">
                 🏠 Dashboard

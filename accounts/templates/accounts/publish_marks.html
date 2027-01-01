@@ -1,0 +1,74 @@
+{% extends 'accounts/base.html' %}
+{% block title %}Publish Marks{% endblock %}
+{% block content %}
+<h3 class="mb-3">Publish Marks</h3>
+<form method="get" class="card card-body shadow-sm mb-3">
+    <div class="row g-2 align-items-end">
+        <div class="col-md-5">
+            <label class="form-label" for="gradeFilter">Grade</label>
+            <select class="form-select" name="grade" id="gradeFilter">
+                <option value="">All grades</option>
+                {% for grade in grades %}<option value="{{ grade.pk }}" {% if selected_grade == grade.pk|stringformat:"s" %}selected{% endif %}>{{ grade.name }}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="col-md-5">
+            <label class="form-label" for="examFilter">Approved exam</label>
+            <select class="form-select" name="exam" id="examFilter">
+                <option value="">All exams</option>
+                {% for exam in exams %}<option value="{{ exam.pk }}" {% if selected_exam == exam.pk|stringformat:"s" %}selected{% endif %}>{{ exam.exam_name }} · {{ exam.class_subject.class_obj.name }} · {{ exam.class_subject.subject.name }}</option>{% endfor %}
+            </select>
+        </div>
+        <div class="col-md-2"><button class="btn btn-outline-primary w-100">Filter</button></div>
+    </div>
+</form>
+<form method="post" action="{% url 'accounts:publish_marks' %}" class="mb-3">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="publish_all">
+    <input type="hidden" name="grade" value="{{ selected_grade }}">
+    <input type="hidden" name="exam" value="{{ selected_exam }}">
+    <button class="btn btn-success" onclick="return confirm('Publish all eligible results in this filter?');">Publish All</button>
+</form>
+<div class="card shadow-sm">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light"><tr><th>Student</th><th>Grade / Subject</th><th>Exam</th><th>Marks / Max</th><th>Status</th><th>Action</th></tr></thead>
+            <tbody>
+            {% for row in rows %}
+                <tr>
+                    <td>{{ row.result.student.get_full_name }}</td>
+                    <td>{{ row.result.submission.class_subject.class_obj.name }} · {{ row.result.submission.class_subject.subject.name }}</td>
+                    <td>{{ row.result.submission.exam_name }}</td>
+                    <td>
+                        {% if row.result.is_published %}
+                            {{ row.result.obtained_marks }} / {{ row.result.total_marks }}
+                        {% else %}
+                            <div class="d-flex align-items-center gap-1">
+                                <input form="mark-form-{{ row.result.pk }}" class="form-control form-control-sm" type="number" step="0.01" min="0" name="obtained_marks" value="{{ row.result.obtained_marks }}" aria-label="Obtained marks">
+                                <span>/</span>
+                                <input form="mark-form-{{ row.result.pk }}" class="form-control form-control-sm" type="number" step="0.01" min="1" name="total_marks" value="{{ row.result.total_marks }}" aria-label="Maximum marks">
+                            </div>
+                        {% endif %}
+                    </td>
+                    <td>{% if row.result.is_published %}<span class="badge bg-success">Published</span>{% else %}<span class="badge bg-warning text-dark">Draft</span>{% endif %}</td>
+                    <td>
+                        {% if row.result.is_published %}
+                            —
+                        {% else %}
+                            <form id="mark-form-{{ row.result.pk }}" method="post" action="{% url 'accounts:publish_marks' %}">
+                                {% csrf_token %}
+                                <input type="hidden" name="result_id" value="{{ row.result.pk }}">
+                                <input type="hidden" name="student" value="{{ row.result.student_id }}">
+                                <input type="hidden" name="submission" value="{{ row.result.submission_id }}">
+                                <input type="hidden" name="grade" value="{{ selected_grade }}">
+                                <input type="hidden" name="exam" value="{{ selected_exam }}">
+                                <button class="btn btn-sm btn-outline-primary">Save</button>
+                            </form>
+                        {% endif %}
+                    </td>
+                </tr>
+            {% empty %}<tr><td colspan="6" class="text-center text-muted">No results match these filters. Approve an exam submission before publishing marks.</td></tr>{% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,34 @@
+{% extends 'accounts/base.html' %}
+{% block title %}School Events{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h3 class="mb-0">School Events / Calendar</h3>
+    {% if editing_event %}<a class="btn btn-outline-secondary" href="{% url 'accounts:school_events' %}">Cancel edit</a>{% endif %}
+</div>
+<div class="card shadow-sm mb-4">
+    <div class="card-header bg-dark text-white">{% if editing_event %}Edit event{% else %}Add event{% endif %}</div>
+    <div class="card-body">
+        <form method="post" action="{% if editing_event %}{% url 'accounts:school_event_edit' editing_event.pk %}{% else %}{% url 'accounts:school_event_add' %}{% endif %}" novalidate>
+            {% csrf_token %}
+            {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+            {% for field in form %}
+                <div class="mb-3"><label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% for error in field.errors %}<div class="small text-danger">{{ error }}</div>{% endfor %}</div>
+            {% endfor %}
+            <button class="btn btn-dark">Save event</button>
+        </form>
+    </div>
+</div>
+<div class="card shadow-sm">
+    <div class="table-responsive"><table class="table table-hover align-middle mb-0">
+        <thead class="table-light"><tr><th>Date</th><th>Event</th><th>Type</th><th>Description</th><th>Actions</th></tr></thead>
+        <tbody>
+        {% for event in events %}
+            <tr><td>{{ event.event_date|date:"M d, Y" }}</td><td>{{ event.title }}</td><td><span class="badge bg-info text-dark">{{ event.get_event_type_display }}</span></td><td>{{ event.description|truncatechars:160 }}</td><td>
+                <a class="btn btn-sm btn-outline-primary" href="{% url 'accounts:school_event_edit' event.pk %}">Edit</a>
+                <form method="post" action="{% url 'accounts:school_event_delete' event.pk %}" class="d-inline" onsubmit="return confirm('Delete this event?');">{% csrf_token %}<button class="btn btn-sm btn-outline-danger">Delete</button></form>
+            </td></tr>
+        {% empty %}<tr><td colspan="5" class="text-center text-muted">No school events.</td></tr>{% endfor %}
+        </tbody>
+    </table></div>
+</div>
+{% endblock %}

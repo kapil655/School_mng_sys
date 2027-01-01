@@ -3,6 +3,8 @@ from django.views.generic import ListView, CreateView, DeleteView
 from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
 from django.urls import reverse_lazy
 from django.contrib import messages
+from django.db.models import Q
+from django.utils import timezone
 from .models import Notice
 
 class AdminRequiredMixin(UserPassesTestMixin):
@@ -17,13 +19,23 @@ class NoticeListView(LoginRequiredMixin, ListView):
     context_object_name = 'notices'
 
     def get_queryset(self):
-        qs = Notice.objects.filter(is_active=True)
+        qs = Notice.objects.filter(is_active=True).filter(
+            Q(expires_at__isnull=True) | Q(expires_at__gt=timezone.now())
+        )
         user = self.request.user
         if user.role == 'TEACHER':
-            return qs.filter(audience__in=['ALL', 'TEACHERS'])
+            qs = qs.filter(audience__in=['ALL', 'TEACHERS'])
         elif user.role == 'STUDENT':
-            return qs.filter(audience__in=['ALL', 'STUDENTS'])
-        return qs
+            qs = qs.filter(audience__in=['ALL', 'STUDENTS'])
+            student = getattr(user, 'student_profile', None)
+            if student and student.section_id:
+                qs = qs.filter(
+                    Q(target_grade__isnull=True)
+                    | Q(target_grade_id=student.section.class_obj_id)
+                )
+            else:
+                qs = qs.filter(target_grade__isnull=True)
+        return qs.order_by('-is_pinned', '-date_posted')
 
 class NoticeCreateView(LoginRequiredMixin, AdminRequiredMixin, CreateView):
     model = Notice

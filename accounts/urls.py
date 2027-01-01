@@ -44,6 +44,32 @@ urlpatterns = [
     path('manage-students/<int:pk>/block/', views.block_student, name='block_student'),
     path('manage-students/<int:pk>/unblock/', views.unblock_student, name='unblock_student'),
 
+    # Admin management
+    path('admin/periods/', views.schedule_periods, name='schedule_periods'),
+    path('admin/periods/add/', views.schedule_periods, name='period_add'),
+    path('admin/periods/<int:pk>/edit/', views.schedule_periods, name='period_edit'),
+    path('admin/periods/<int:pk>/delete/', views.delete_period, name='period_delete'),
+
+    path('admin/publish-marks/', views.publish_marks, name='publish_marks'),
+
+    path('admin/notices/', views.make_notices, name='make_notices'),
+    path('admin/notices/add/', views.make_notices, name='notice_add'),
+    path('admin/notices/<int:pk>/edit/', views.make_notices, name='notice_edit'),
+    path('admin/notices/<int:pk>/delete/', views.delete_notice, name='notice_delete'),
+    path('admin/notices/<int:pk>/pin/', views.toggle_notice_pin, name='notice_pin'),
+
+    path('admin/exam-schedule/', views.exam_schedule, name='exam_schedule'),
+    path('admin/exam-schedule/add/', views.exam_schedule, name='exam_schedule_add'),
+    path('admin/exam-schedule/<int:pk>/edit/', views.exam_schedule, name='exam_schedule_edit'),
+    path('admin/exam-schedule/<int:pk>/delete/', views.delete_exam_schedule, name='exam_schedule_delete'),
+
+    path('admin/attendance/', views.attendance_overview, name='attendance_overview'),
+    path('admin/school-events/', views.school_events, name='school_events'),
+    path('admin/school-events/add/', views.school_events, name='school_event_add'),
+    path('admin/school-events/<int:pk>/edit/', views.school_events, name='school_event_edit'),
+    path('admin/school-events/<int:pk>/delete/', views.delete_school_event, name='school_event_delete'),
+    path('admin/reports/', views.admin_reports, name='admin_reports'),
+
     # Profile
     path('profile/',         views.profile_view,    name='profile'),
     path('profile/edit/',    views.profile_edit,    name='profile_edit'),
