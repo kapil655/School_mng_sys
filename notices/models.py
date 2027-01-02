@@ -1,7 +1,7 @@
 from django.conf import settings
 from django.db import models
 from django.utils import timezone
-from academics.models import Class
+from academics.models import Grade
 
 class Notice(models.Model):
     class Audience(models.TextChoices):
@@ -15,7 +15,7 @@ class Notice(models.Model):
     date_posted = models.DateTimeField(default=timezone.now)
     is_active = models.BooleanField(default=True)
     target_grade = models.ForeignKey(
-        Class,
+        Grade,
         on_delete=models.SET_NULL,
         null=True,
         blank=True,

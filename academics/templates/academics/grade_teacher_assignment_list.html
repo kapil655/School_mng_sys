@@ -1,0 +1,27 @@
+{% extends 'academics/base.html' %}
+{% block page_title %}Grade Teacher Assignments{% endblock %}
+{% block page_actions %}
+<a class="btn btn-primary btn-sm" href="{% url 'academics:grade_teacher_assignment_add' %}">Add Assignment</a>
+{% endblock %}
+{% block academics_content %}
+<div class="card shadow-sm"><div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+        <thead class="table-light"><tr><th>Grade</th><th>Subject</th><th>Teacher</th><th></th></tr></thead>
+        <tbody>
+        {% for assignment in assignments %}
+            <tr>
+                <td>Grade {{ assignment.grade.grade_number }}</td>
+                <td>{{ assignment.subject.name }}</td>
+                <td>{{ assignment.teacher.user.get_full_name }}</td>
+                <td class="text-end">
+                    <a class="btn btn-outline-primary btn-sm" href="{% url 'academics:grade_teacher_assignment_edit' assignment.pk %}">Edit</a>
+                    <a class="btn btn-outline-danger btn-sm" href="{% url 'academics:grade_teacher_assignment_delete' assignment.pk %}">Remove</a>
+                </td>
+            </tr>
+        {% empty %}
+            <tr><td colspan="4" class="text-center text-muted">No grade teacher assignments yet.</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div></div>
+{% endblock %}

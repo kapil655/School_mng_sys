@@ -12,6 +12,10 @@ urlpatterns = [
     path('years/<int:pk>/edit/',   views.AcademicYearUpdateView.as_view(), name='academic_year_edit'),
     path('years/<int:pk>/delete/', views.AcademicYearDeleteView.as_view(), name='academic_year_delete'),
     path('teacher-assignments/', views.TeacherAssignmentView.as_view(), name='teacher_assignments'),
+    path('grade-teacher-assignments/', views.GradeTeacherAssignmentListView.as_view(), name='grade_teacher_assignment_list'),
+    path('grade-teacher-assignments/add/', views.GradeTeacherAssignmentCreateView.as_view(), name='grade_teacher_assignment_add'),
+    path('grade-teacher-assignments/<int:pk>/edit/', views.GradeTeacherAssignmentUpdateView.as_view(), name='grade_teacher_assignment_edit'),
+    path('grade-teacher-assignments/<int:pk>/delete/', views.GradeTeacherAssignmentDeleteView.as_view(), name='grade_teacher_assignment_delete'),
 
     # Classes
     path('classes/',                 views.ClassListView.as_view(),   name='class_list'),

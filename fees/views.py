@@ -9,10 +9,13 @@ from django.views.generic import (
 from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
 from django.urls import reverse_lazy
 from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.db.models import Q, Sum
 from django.http import HttpResponse
 from django.utils import timezone
+from django.views.decorators.http import require_http_methods
 from openpyxl import Workbook
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
@@ -22,12 +25,12 @@ from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, Tabl
 from accounts.models import User
 from .models import (
     Budget, Expense, FeeCategory, FeeDiscount, FeeStructure, Fine,
-    Income, Invoice, Payment, StaffSalary, Supplier,
+    Income, Invoice, Payment, StaffSalary, StudentFeeRecord, Supplier,
 )
 from .forms import (
     BudgetForm, ExpenseForm, FeeCategoryForm, FeeDiscountForm,
     FeeStructureForm, FineForm, IncomeForm, InvoiceForm,
-    PaymentForm, StaffSalaryForm, SupplierForm,
+    PaymentForm, StaffSalaryForm, StudentFeeRecordForm, SupplierForm,
 )
 
 
@@ -781,6 +784,93 @@ class FinancialReportView(LoginRequiredMixin, AccountantRequiredMixin, TemplateV
 class AccountantProfileView(LoginRequiredMixin, AccountantRequiredMixin, View):
     def get(self, request):
         return redirect('accounts:profile')
+
+
+@login_required
+@require_http_methods(['GET', 'POST'])
+def fee_management(request):
+    if not (
+        request.user.is_superuser
+        or request.user.role in ('ADMIN', 'SUPER_ADMIN', 'PRINCIPAL', 'ACCOUNTANT')
+    ):
+        raise PermissionDenied
+
+    action = request.POST.get('action') if request.method == 'POST' else ''
+    category_id = (
+        request.POST.get('category_id')
+        if action == 'save_category'
+        else request.GET.get('edit_category')
+    )
+    record_id = (
+        request.POST.get('record_id')
+        if action == 'save_record'
+        else request.GET.get('edit_record')
+    )
+    category_instance = (
+        get_object_or_404(FeeCategory, pk=category_id)
+        if category_id and category_id.isdigit()
+        else None
+    )
+    record_instance = (
+        get_object_or_404(StudentFeeRecord, pk=record_id)
+        if record_id and record_id.isdigit()
+        else None
+    )
+    category_form = FeeCategoryForm(
+        request.POST if action == 'save_category' else None,
+        instance=category_instance,
+    )
+    record_form = StudentFeeRecordForm(
+        request.POST if action == 'save_record' else None,
+        instance=record_instance,
+    )
+    if action == 'save_category' and category_form.is_valid():
+        category_form.save()
+        messages.success(request, 'Fee category saved.')
+        return redirect('fees:management')
+    if action == 'save_record' and record_form.is_valid():
+        record_form.save()
+        messages.success(request, 'Student fee record saved.')
+        return redirect('fees:management')
+
+    return render(request, 'fees/fee_management.html', {
+        'category_form': category_form,
+        'record_form': record_form,
+        'categories': FeeCategory.objects.select_related('grade').all(),
+        'records': StudentFeeRecord.objects.select_related(
+            'student', 'fee_category', 'fee_category__grade'
+        ).order_by('due_date', 'student__first_name'),
+    })
+
+
+@login_required
+@require_http_methods(['POST'])
+def delete_student_fee_record(request, pk):
+    if not (
+        request.user.is_superuser
+        or request.user.role in ('ADMIN', 'SUPER_ADMIN', 'PRINCIPAL', 'ACCOUNTANT')
+    ):
+        raise PermissionDenied
+    get_object_or_404(StudentFeeRecord, pk=pk).delete()
+    messages.success(request, 'Student fee record deleted.')
+    return redirect('fees:management')
+
+
+@login_required
+@require_http_methods(['POST'])
+def delete_fee_category(request, pk):
+    if not (
+        request.user.is_superuser
+        or request.user.role in ('ADMIN', 'SUPER_ADMIN', 'PRINCIPAL', 'ACCOUNTANT')
+    ):
+        raise PermissionDenied
+    category = get_object_or_404(FeeCategory, pk=pk)
+    if FeeStructure.objects.filter(category=category).exists():
+        messages.error(request, 'This category is used by fee structures and cannot be removed.')
+    else:
+        category.delete()
+        messages.success(request, 'Fee category deleted.')
+    return redirect('fees:management')
 # ADMIN VIEWS
 class FeeCategoryListView(LoginRequiredMixin, AdminRequiredMixin, ListView):
     model = FeeCategory

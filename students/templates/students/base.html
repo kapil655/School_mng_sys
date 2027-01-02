@@ -8,7 +8,9 @@
             <a class="list-group-item list-group-item-action" href="{% url 'students:dashboard' %}">🏠 Dashboard</a>
             <a class="list-group-item list-group-item-action" href="{% url 'students:profile' %}">👤 Profile</a>
             <a class="list-group-item list-group-item-action" href="{% url 'students:my_class' %}">🏫 My Class</a>
-            <a class="list-group-item list-group-item-action" href="{% url 'students:my_subjects' %}">📚 My Subjects</a>
+            <a class="list-group-item list-group-item-action" href="{% url 'students:student_subjects' %}">📚 My Subjects</a>
+            <a class="list-group-item list-group-item-action" href="{% url 'students:student_teachers' %}">👩‍🏫 My Teachers</a>
+            <a class="list-group-item list-group-item-action" href="{% url 'students:student_classmates' %}">👥 Classmates</a>
             <a class="list-group-item list-group-item-action" href="{% url 'students:grades' %}">📊 Grades</a>
             <a class="list-group-item list-group-item-action" href="{% url 'students:feedback' %}">💬 Feedback</a>
             <a class="list-group-item list-group-item-action" href="{% url 'students:homework_list' %}">📝 Homework</a>
@@ -21,7 +23,14 @@
     <!-- Content -->
     <div class="col-md-9">
         <div class="d-flex justify-content-between align-items-center mb-3">
-            <h4 class="mb-0">{% block page_title %}Student{% endblock %}</h4>
+            <div>
+                <h4 class="mb-0">{% block page_title %}Student{% endblock %}</h4>
+                {% if user.student_profile.grade %}
+                    <small class="text-muted">Grade {{ user.student_profile.grade.grade_number }}</small>
+                {% else %}
+                    <small class="text-muted">Grade not assigned</small>
+                {% endif %}
+            </div>
             <div>{% block page_actions %}{% endblock %}</div>
         </div>
         {% block students_content %}{% endblock %}

@@ -3,9 +3,8 @@ from django.contrib.auth.forms import AuthenticationForm
 from django.db import transaction
 from django.utils import timezone
 
-from academics.models import AcademicYear, Class, Subject, ClassSubject, Section
-from exams.models import ExamSchedule, Result
-from notices.models import Notice, SchoolEvent
+from academics.models import AcademicYear, Class, Grade, Subject, ClassSubject, Section
+from exams.models import Result
 from students.models import Student
 from teachers.models import Homework, Teacher, Test
 from .models import User, Profile
@@ -345,6 +344,11 @@ class StudentForm(forms.ModelForm):
         required=False,
         widget=forms.Select(attrs={'class': 'form-select'}),
     )
+    grade = forms.ModelChoiceField(
+        queryset=Grade.objects.all(),
+        required=False,
+        widget=forms.Select(attrs={'class': 'form-select'}),
+    )
     academic_year = forms.ModelChoiceField(
         queryset=AcademicYear.objects.all(),
         required=False,
@@ -359,7 +363,7 @@ class StudentForm(forms.ModelForm):
     class Meta:
         model = Student
         fields = [
-            'section', 'academic_year', 'roll_number', 'admission_date',
+            'grade', 'section', 'academic_year', 'roll_number', 'admission_date',
             'guardian_name', 'guardian_phone',
         ]
 
@@ -368,12 +372,14 @@ class StudentForm(forms.ModelForm):
         self.fields['section'].queryset = Section.objects.select_related(
             'class_obj'
         ).all()
+        self.fields['grade'].queryset = Grade.objects.all()
         if instance and instance.pk:
             self.fields['first_name'].initial = instance.user.first_name
             self.fields['last_name'].initial = instance.user.last_name
             self.fields['email'].initial = instance.user.email
             self.fields['phone'].initial = instance.user.phone
             self.fields['is_active'].initial = instance.user.is_active
+            self.fields['grade'].initial = instance.grade
 
     def clean_email(self):
         email = self.cleaned_data['email']
@@ -397,6 +403,9 @@ class StudentForm(forms.ModelForm):
 
     def clean(self):
         cleaned = super().clean()
+        grade, section = cleaned.get('grade'), cleaned.get('section')
+        if grade and section and section.class_obj.order != grade.grade_number:
+            self.add_error('section', 'Section must belong to the selected grade.')
         if not self.instance.pk and not cleaned.get('password'):
             self.add_error('password', 'A password is required when adding a student.')
         return cleaned
@@ -428,6 +437,7 @@ class StudentForm(forms.ModelForm):
                 student = Student.objects.get(user=user)
 
             student.section = data['section']
+            student.grade = data['grade']
             student.academic_year = data['academic_year']
             student.roll_number = data['roll_number'] or student.roll_number
             student.admission_date = data['admission_date']
@@ -441,14 +451,30 @@ class StudentForm(forms.ModelForm):
 
 class GradeForm(forms.ModelForm):
     class Meta:
-        model = Class
-        fields = ['name', 'code', 'order', 'description']
+        model = Grade
+        fields = ['grade_number', 'sections']
         widgets = {
-            'name': forms.TextInput(attrs={'class': 'form-control'}),
-            'code': forms.TextInput(attrs={'class': 'form-control'}),
-            'order': forms.NumberInput(attrs={'class': 'form-control'}),
-            'description': forms.Textarea(attrs={'class': 'form-control', 'rows': 3}),
+            'grade_number': forms.NumberInput(attrs={
+                'class': 'form-control', 'min': 1, 'max': 12,
+            }),
+            'sections': forms.SelectMultiple(attrs={'class': 'form-select'}),
         }
+
+    def clean_grade_number(self):
+        grade_number = self.cleaned_data['grade_number']
+        if not 1 <= grade_number <= 12:
+            raise forms.ValidationError('Grade number must be from 1 to 12.')
+        return grade_number
+
+    def clean(self):
+        cleaned = super().clean()
+        grade_number = cleaned.get('grade_number')
+        sections = cleaned.get('sections')
+        if grade_number and sections and sections.exclude(
+            class_obj__order=grade_number
+        ).exists():
+            self.add_error('sections', 'Sections must belong to this grade number.')
+        return cleaned
 
 
 class HomeworkForm(forms.ModelForm):
@@ -489,7 +515,7 @@ class TestForm(forms.ModelForm):
         }
 
 
-class MarksForm(forms.ModelForm):
+class ResultMarksForm(forms.ModelForm):
     class Meta:
         model = Result
         fields = ['student', 'submission', 'obtained_marks', 'total_marks']
@@ -537,69 +563,3 @@ def _grade_from_percentage(percentage):
     if percentage >= 40:
         return 'D'
     return 'F'
-
-
-class NoticeForm(forms.ModelForm):
-    expires_at = forms.DateTimeField(
-        required=False,
-        widget=forms.DateTimeInput(
-            attrs={'class': 'form-control', 'type': 'datetime-local'},
-            format='%Y-%m-%dT%H:%M',
-        ),
-        input_formats=['%Y-%m-%dT%H:%M'],
-    )
-
-    class Meta:
-        model = Notice
-        fields = [
-            'title', 'content', 'audience', 'target_grade',
-            'expires_at', 'is_active', 'is_pinned',
-        ]
-        widgets = {
-            'title': forms.TextInput(attrs={'class': 'form-control'}),
-            'content': forms.Textarea(attrs={'class': 'form-control', 'rows': 5}),
-            'audience': forms.Select(attrs={'class': 'form-select'}),
-            'target_grade': forms.Select(attrs={'class': 'form-select'}),
-            'expires_at': forms.DateTimeInput(attrs={'class': 'form-control', 'type': 'datetime-local'}, format='%Y-%m-%dT%H:%M'),
-            'is_active': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
-            'is_pinned': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
-        }
-
-
-class ExamScheduleForm(forms.ModelForm):
-    class Meta:
-        model = ExamSchedule
-        fields = ['title', 'grade', 'subject', 'exam_date', 'start_time', 'duration', 'max_marks']
-        widgets = {
-            'title': forms.TextInput(attrs={'class': 'form-control'}),
-            'grade': forms.Select(attrs={'class': 'form-select'}),
-            'subject': forms.Select(attrs={'class': 'form-select'}),
-            'exam_date': forms.DateInput(attrs={'class': 'form-control', 'type': 'date'}),
-            'start_time': forms.TimeInput(attrs={'class': 'form-control', 'type': 'time'}),
-            'duration': forms.NumberInput(attrs={'class': 'form-control', 'min': '1'}),
-            'max_marks': forms.NumberInput(attrs={'class': 'form-control', 'min': '1'}),
-        }
-
-    def clean_duration(self):
-        duration = self.cleaned_data['duration']
-        if duration < 1:
-            raise forms.ValidationError('Duration must be at least one minute.')
-        return duration
-
-    def clean_max_marks(self):
-        max_marks = self.cleaned_data['max_marks']
-        if max_marks < 1:
-            raise forms.ValidationError('Maximum marks must be at least one.')
-        return max_marks
-
-
-class SchoolEventForm(forms.ModelForm):
-    class Meta:
-        model = SchoolEvent
-        fields = ['title', 'description', 'event_date', 'event_type']
-        widgets = {
-            'title': forms.TextInput(attrs={'class': 'form-control'}),
-            'description': forms.Textarea(attrs={'class': 'form-control', 'rows': 4}),
-            'event_date': forms.DateInput(attrs={'class': 'form-control', 'type': 'date'}),
-            'event_type': forms.Select(attrs={'class': 'form-select'}),
-        }

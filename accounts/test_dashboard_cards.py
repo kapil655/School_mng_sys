@@ -42,7 +42,7 @@ class DashboardCardCrudTests(TestCase):
             'admin_reports',
         ):
             self.assertContains(response, reverse(f'accounts:{admin_path}'))
-        self.assertContains(response, reverse('fees:category_list'))
+        self.assertContains(response, reverse('fees:management'))
 
     def test_add_student_view_creates_user_and_profile(self):
         academic_year = AcademicYear.objects.create(
@@ -204,12 +204,14 @@ class DashboardCardCrudTests(TestCase):
         self.assertContains(self.client.get(reverse('accounts:dashboard')), 'Welcome back')
 
     def test_exam_schedule_and_school_event_create(self):
-        class_obj = Class.objects.create(name='Class 7', order=7)
+        from academics.models import Grade
+        grade = Grade.objects.create(grade_number=7)
         from academics.models import Subject
         subject = Subject.objects.create(name='English', code='ENG7')
+        subject.grades.add(grade)
         response = self.client.post(reverse('accounts:exam_schedule_add'), {
             'title': 'Unit assessment',
-            'grade': str(class_obj.pk),
+            'grade': str(grade.pk),
             'subject': str(subject.pk),
             'exam_date': '2027-03-20',
             'start_time': '09:00',

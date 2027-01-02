@@ -1,0 +1,12 @@
+{% extends 'academics/base.html' %}
+{% block page_title %}Remove Grade Teacher Assignment{% endblock %}
+{% block academics_content %}
+<div class="card shadow-sm"><div class="card-body">
+    <p>Remove {{ object.teacher.user.get_full_name }} from Grade {{ object.grade.grade_number }} · {{ object.subject.name }}?</p>
+    <form method="post">
+        {% csrf_token %}
+        <button class="btn btn-danger" type="submit">Remove Assignment</button>
+        <a class="btn btn-outline-secondary" href="{% url 'academics:grade_teacher_assignment_list' %}">Cancel</a>
+    </form>
+</div></div>
+{% endblock %}

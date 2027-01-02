@@ -4,8 +4,9 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse_lazy
 from django.views.generic import ListView, DetailView, UpdateView, View
 from django.db.models import Avg, Q
+from django.utils import timezone
 
-from academics.models import Class, ClassSubject, Section
+from academics.models import Class, ClassSubject, Grade as CurriculumGrade, Section, Subject, TeacherAssignment
 from teachers.models import (Grade, Feedback, Homework, Test, TestMark, ExamMark)
 from accounts.models import User
 from .models import Student
@@ -41,13 +42,76 @@ def _get_student(request):
 def _my_class_subjects(request):
     """Returns all subjects mapped to the student's class."""
     s = _get_student(request)
-    if not s.section or not s.academic_year:
+    if not s.grade_id or not s.section or not s.academic_year:
         return ClassSubject.objects.none()
     
     return ClassSubject.objects.filter(
         class_obj=s.section.class_obj,
         academic_year=s.academic_year,
+        subject__grades=s.grade,
+    ).filter(
+        Q(subject__is_elective=False)
+        | Q(subject__is_elective=True, subject__grades__grade_number__gte=9)
     ).select_related('subject', 'academic_year', 'class_obj').order_by('subject__name')
+
+
+def _student_grade_context(student):
+    return {
+        'student': student,
+        'grade': student.grade,
+        'grade_label': (
+            f'Grade {student.grade.grade_number}'
+            if student.grade_id else 'Grade not assigned'
+        ),
+    }
+
+
+class StudentSubjectsView(LoginRequiredMixin, StudentRequiredMixin, View):
+    def get(self, request):
+        student = _get_student(request)
+        subjects = Subject.objects.none()
+        if student.grade_id:
+            subjects = student.grade.subjects.all()
+            if student.grade.grade_number <= 8:
+                subjects = subjects.filter(is_elective=False)
+        return render(request, 'students/student_subjects.html', {
+            **_student_grade_context(student),
+            'subjects': subjects.order_by('name'),
+        })
+
+
+class StudentTeachersView(LoginRequiredMixin, StudentRequiredMixin, View):
+    def get(self, request):
+        student = _get_student(request)
+        assignments = TeacherAssignment.objects.none()
+        if student.grade_id:
+            assignments = TeacherAssignment.objects.filter(
+                grade=student.grade
+            ).select_related('teacher__user', 'subject').order_by('subject__name')
+        return render(request, 'students/student_teachers.html', {
+            **_student_grade_context(student),
+            'assignments': assignments,
+        })
+
+
+class StudentClassmatesView(LoginRequiredMixin, StudentRequiredMixin, View):
+    def get(self, request):
+        student = _get_student(request)
+        classmates = Student.objects.none()
+        if student.grade_id:
+            classmates = Student.objects.filter(
+                grade=student.grade,
+                user__is_active=True,
+            ).filter(
+                Q(user__is_blocked=False)
+                | Q(user__blocked_until__lte=timezone.now())
+            ).select_related('user', 'section').order_by(
+                'section__name', 'roll_number', 'user__first_name'
+            )
+        return render(request, 'students/student_classmates.html', {
+            **_student_grade_context(student),
+            'classmates': classmates,
+        })
 
 
 # ---------- DASHBOARD ----------
@@ -56,6 +120,10 @@ class DashboardView(LoginRequiredMixin, StudentRequiredMixin, View):
         s = _get_student(request)
         ctx = {
             'student': s,
+            'grade_label': (
+                f'Grade {s.grade.grade_number}'
+                if s.grade_id else 'Grade not assigned'
+            ),
             'homework_count': Homework.objects.filter(
                 class_subject__in=_my_class_subjects(request), is_active=True).count(),
             'test_count': Test.objects.filter(
@@ -194,13 +262,14 @@ class AdminStudentListView(LoginRequiredMixin, AdminRequiredMixin, ListView):
 
     def get_queryset(self):
         queryset = Student.objects.select_related(
-            'user', 'section', 'academic_year'
+            'user', 'section', 'academic_year', 'grade'
         ).order_by('roll_number')
 
         search_query = self.request.GET.get('q', '').strip()
         selected_class = self.request.GET.get('class', '').strip()
         selected_section = self.request.GET.get('section', '').strip()
         selected_status = self.request.GET.get('status', '').strip()
+        selected_grade = self.request.GET.get('grade', '').strip()
 
         if search_query:
             queryset = queryset.filter(
@@ -215,6 +284,8 @@ class AdminStudentListView(LoginRequiredMixin, AdminRequiredMixin, ListView):
             queryset = queryset.filter(section__class_obj_id=selected_class)
         if selected_section.isdigit():
             queryset = queryset.filter(section_id=selected_section)
+        if selected_grade.isdigit():
+            queryset = queryset.filter(grade_id=selected_grade)
         if selected_status == 'active':
             queryset = queryset.filter(user__is_active=True)
         elif selected_status == 'inactive':
@@ -237,8 +308,10 @@ class AdminStudentListView(LoginRequiredMixin, AdminRequiredMixin, ListView):
             'selected_class': selected_class,
             'selected_section': selected_section,
             'selected_status': selected_status,
+            'selected_grade': selected_grade,
             'classes': Class.objects.all().order_by('order', 'name'),
             'sections': Section.objects.select_related('class_obj').all(),
+            'grades': CurriculumGrade.objects.all(),
             'total_count': Student.objects.count(),
             'active_count': Student.objects.filter(user__is_active=True).count(),
             'inactive_count': Student.objects.filter(user__is_active=False).count(),

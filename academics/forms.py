@@ -1,5 +1,5 @@
 from django import forms
-from .models import AcademicYear, Class, Section, Subject, ClassSubject
+from .models import AcademicYear, Class, Grade, Section, Subject, ClassSubject, TeacherAssignment
 
 
 class AcademicYearForm(forms.ModelForm):
@@ -48,13 +48,71 @@ class SectionForm(forms.ModelForm):
 class SubjectForm(forms.ModelForm):
     class Meta:
         model  = Subject
-        fields = ['name', 'code', 'is_elective', 'description']
+        fields = [
+            'name', 'code', 'grades', 'is_elective',
+            'is_compulsory', 'stream', 'description',
+        ]
         widgets = {
             'name':        forms.TextInput(attrs={'class': 'form-control'}),
             'code':        forms.TextInput(attrs={'class': 'form-control'}),
+            'grades':      forms.SelectMultiple(attrs={'class': 'form-select', 'size': 8}),
             'is_elective': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
+            'is_compulsory': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
+            'stream':      forms.Select(attrs={'class': 'form-select'}),
             'description': forms.Textarea(attrs={'class': 'form-control', 'rows': 3}),
         }
+
+    def clean(self):
+        cleaned = super().clean()
+        if cleaned.get('is_elective'):
+            grades = cleaned.get('grades')
+            if grades and grades.filter(grade_number__lte=8).exists():
+                self.add_error(
+                    'grades',
+                    'Elective subjects can only be assigned to grades 9–12.',
+                )
+            if cleaned.get('is_compulsory'):
+                self.add_error(
+                    'is_compulsory',
+                    'An elective subject cannot also be compulsory.',
+                )
+        return cleaned
+
+
+class GradeCurriculumForm(forms.ModelForm):
+    class Meta:
+        model = Grade
+        fields = ['grade_number', 'sections']
+        widgets = {
+            'grade_number': forms.NumberInput(attrs={
+                'class': 'form-control', 'min': 1, 'max': 12,
+            }),
+            'sections': forms.SelectMultiple(attrs={'class': 'form-select'}),
+        }
+
+    def clean_grade_number(self):
+        grade_number = self.cleaned_data['grade_number']
+        if not 1 <= grade_number <= 12:
+            raise forms.ValidationError('Grade number must be from 1 to 12.')
+        return grade_number
+
+
+class TeacherAssignmentForm(forms.ModelForm):
+    class Meta:
+        model = TeacherAssignment
+        fields = ['teacher', 'grade', 'subject']
+        widgets = {
+            'teacher': forms.Select(attrs={'class': 'form-select'}),
+            'grade': forms.Select(attrs={'class': 'form-select'}),
+            'subject': forms.Select(attrs={'class': 'form-select'}),
+        }
+
+    def clean(self):
+        cleaned = super().clean()
+        grade, subject = cleaned.get('grade'), cleaned.get('subject')
+        if grade and subject and not subject.grades.filter(pk=grade.pk).exists():
+            self.add_error('subject', 'This subject is not offered in the selected grade.')
+        return cleaned
 
 
 class ClassSubjectForm(forms.ModelForm):

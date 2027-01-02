@@ -1,14 +1,61 @@
 from django.db import models
 from django.conf import settings
 from django.utils import timezone
-from academics.models import AcademicYear
+from academics.models import AcademicYear, Grade
 from teachers.models import ExamMarkSubmission
+
+
+class Marks(models.Model):
+    student = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        limit_choices_to={'role': 'STUDENT'},
+        related_name='subject_marks',
+    )
+    subject = models.ForeignKey(
+        'academics.Subject',
+        on_delete=models.CASCADE,
+        related_name='marks',
+    )
+    exam_name = models.CharField(max_length=150)
+    marks_obtained = models.DecimalField(max_digits=8, decimal_places=2)
+    max_marks = models.DecimalField(max_digits=8, decimal_places=2)
+    is_published = models.BooleanField(default=False)
+    published_at = models.DateTimeField(null=True, blank=True)
+    published_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='published_subject_marks',
+    )
+
+    class Meta:
+        ordering = ['student__first_name', 'exam_name', 'subject__name']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['student', 'subject', 'exam_name'],
+                name='unique_student_subject_exam_mark',
+            ),
+        ]
+
+    def __str__(self):
+        return f'{self.student.get_full_name()} · {self.exam_name} · {self.subject}'
+
+    def clean(self):
+        from django.core.exceptions import ValidationError
+        if self.marks_obtained < 0:
+            raise ValidationError({'marks_obtained': 'Marks cannot be negative.'})
+        if self.max_marks <= 0:
+            raise ValidationError({'max_marks': 'Maximum marks must be greater than zero.'})
+        if self.marks_obtained > self.max_marks:
+            raise ValidationError({'marks_obtained': 'Marks cannot exceed the maximum.'})
 
 
 class ExamSchedule(models.Model):
     title = models.CharField(max_length=150)
     grade = models.ForeignKey(
-        'academics.Class',
+        Grade,
         on_delete=models.CASCADE,
         related_name='exam_schedules',
     )
@@ -23,7 +70,7 @@ class ExamSchedule(models.Model):
     max_marks = models.PositiveIntegerField(default=100)
 
     class Meta:
-        ordering = ['exam_date', 'start_time', 'grade__order', 'subject__name']
+        ordering = ['exam_date', 'start_time', 'grade__grade_number', 'subject__name']
 
     def __str__(self):
         return f'{self.title} · {self.grade} · {self.subject}'

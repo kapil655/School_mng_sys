@@ -3,29 +3,41 @@
 
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-3">
-    <h3 class="mb-0">All Grades / Classes</h3>
-    <a href="{% url 'accounts:add_grade' %}" class="btn btn-info text-white">Add Grade / Class</a>
+    <h3 class="mb-0">Grades 1–12</h3>
+    {% if editing_grade %}<a href="{% url 'accounts:all_grades' %}" class="btn btn-outline-secondary">Cancel edit</a>{% endif %}
+</div>
+<div class="card shadow-sm mb-3">
+    <div class="card-header bg-info text-white">{% if editing_grade %}Edit{% else %}Add{% endif %} grade</div>
+    <div class="card-body">
+        <form method="post" action="{% url 'accounts:all_grades' %}" novalidate>
+            {% csrf_token %}
+            {% if editing_grade %}<input type="hidden" name="grade_id" value="{{ editing_grade.pk }}">{% endif %}
+            {% for field in form %}
+                <div class="mb-3"><label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% for error in field.errors %}<div class="small text-danger">{{ error }}</div>{% endfor %}</div>
+            {% endfor %}
+            <button class="btn btn-info text-white">Save grade</button>
+        </form>
+    </div>
 </div>
 <div class="card shadow-sm">
     <div class="table-responsive">
         <table class="table table-hover align-middle mb-0">
-            <thead class="table-light"><tr><th>Grade Name</th><th>Section</th><th>Assigned Teacher</th><th>Student Count</th><th>Actions</th></tr></thead>
+            <thead class="table-light"><tr><th>Grade Name</th><th>Section</th><th>Assigned Teacher</th><th>Subjects</th><th>Student Count</th><th>Actions</th></tr></thead>
             <tbody>
             {% for grade in grades %}
                 <tr>
-                    <td><strong>{{ grade.name }}</strong>{% if grade.code %}<br><small class="text-muted">{{ grade.code }}</small>{% endif %}</td>
+                    <td><strong>Grade {{ grade.grade_number }}</strong></td>
                     <td>
                         {% for section in grade.sections.all %}
                             {{ section.name }}{% if not forloop.last %}, {% endif %}
                         {% empty %}<span class="text-muted">—</span>{% endfor %}
                     </td>
                     <td>
-                        {% for mapping in grade.class_subjects.all %}
-                            {% for teacher in mapping.teachers.all %}
-                                {{ teacher.user.get_full_name }} ({{ mapping.subject.name }})<br>
-                            {% endfor %}
+                        {% for assignment in grade.teacher_assignments.all %}
+                            {{ assignment.teacher.user.get_full_name }} ({{ assignment.subject.name }})<br>
                         {% empty %}<span class="text-muted">No assigned teachers</span>{% endfor %}
                     </td>
+                    <td>{% for subject in grade.subjects.all %}{{ subject.name }}{% if not forloop.last %}, {% endif %}{% empty %}—{% endfor %}</td>
                     <td>{{ grade.student_count }}</td>
                     <td>
                         <a href="{% url 'accounts:edit_grade' grade.pk %}" class="btn btn-sm btn-outline-primary">Edit</a>
@@ -36,7 +48,7 @@
                     </td>
                 </tr>
             {% empty %}
-                <tr><td colspan="5" class="text-center text-muted">No grades/classes found.</td></tr>
+                <tr><td colspan="6" class="text-center text-muted">No grades found. Run <code>python manage.py seed_nepal_subjects</code> to create Grades 1–12 and their curriculum.</td></tr>
             {% endfor %}
             </tbody>
         </table>

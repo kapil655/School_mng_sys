@@ -1,8 +1,11 @@
 from datetime import timedelta
 
 from django.db import models, transaction
+from django.db.models.signals import m2m_changed
 from django.utils import timezone
 from django.core.validators import MinValueValidator, MaxValueValidator
+from django.core.exceptions import ValidationError
+from django.dispatch import receiver
 
 
 class AcademicYear(models.Model):
@@ -86,6 +89,29 @@ class Class(models.Model):
         return self.name
 
 
+class Grade(models.Model):
+    grade_number = models.PositiveSmallIntegerField(
+        unique=True,
+        validators=[MinValueValidator(1), MaxValueValidator(12)],
+    )
+    sections = models.ManyToManyField(
+        'academics.Section',
+        blank=True,
+        related_name='curriculum_grades',
+    )
+
+    class Meta:
+        ordering = ['grade_number']
+
+    def __str__(self):
+        return f'Grade {self.grade_number}'
+
+    def clean(self):
+        super().clean()
+        if not 1 <= self.grade_number <= 12:
+            raise ValidationError({'grade_number': 'Grade number must be from 1 to 12.'})
+
+
 class Section(models.Model):
     name      = models.CharField(max_length=20)
     class_obj = models.ForeignKey(Class, on_delete=models.CASCADE, related_name='sections')
@@ -101,10 +127,19 @@ class Section(models.Model):
 
 
 class Subject(models.Model):
+    class Stream(models.TextChoices):
+        SCIENCE = 'SCIENCE', 'Science'
+        MANAGEMENT = 'MANAGEMENT', 'Management'
+        HUMANITIES = 'HUMANITIES', 'Humanities'
+        LAW = 'LAW', 'Law'
+
     name        = models.CharField(max_length=100)
     code        = models.CharField(max_length=20, unique=True)
     description = models.TextField(blank=True)
     is_elective = models.BooleanField(default=False)
+    grades      = models.ManyToManyField(Grade, blank=True, related_name='subjects')
+    is_compulsory = models.BooleanField(default=True)
+    stream      = models.CharField(max_length=12, choices=Stream.choices, null=True, blank=True)
     created_at  = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -112,6 +147,50 @@ class Subject(models.Model):
 
     def __str__(self):
         return f"{self.name} ({self.code})"
+
+    def clean(self):
+        super().clean()
+        if self.pk and self.is_elective:
+            self.validate_elective_grades(self.grades.all())
+
+    @staticmethod
+    def validate_elective_grades(grades):
+        invalid_grades = grades.filter(grade_number__lte=8)
+        if invalid_grades.exists():
+            numbers = ', '.join(
+                str(number) for number in invalid_grades.values_list(
+                    'grade_number', flat=True
+                )
+            )
+            raise ValidationError(
+                f'Elective subjects cannot be assigned to grades below 9 '
+                f'(selected: {numbers}).'
+            )
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        if self.is_elective:
+            self.is_compulsory = False
+        super().save(*args, **kwargs)
+
+
+@receiver(m2m_changed, sender=Subject.grades.through)
+def validate_subject_grade_assignment(sender, instance, action, pk_set, **kwargs):
+    if action == 'pre_add' and instance.is_elective and pk_set:
+        invalid = Grade.objects.filter(
+            pk__in=pk_set,
+            grade_number__lte=8,
+        )
+        if invalid.exists():
+            numbers = ', '.join(
+                str(number) for number in invalid.values_list(
+                    'grade_number', flat=True
+                )
+            )
+            raise ValidationError(
+                f'Elective subjects cannot be assigned to grades below 9 '
+                f'(selected: {numbers}).'
+            )
 
 
 class ClassSubject(models.Model):
@@ -130,6 +209,39 @@ class ClassSubject(models.Model):
         return f"{self.class_obj.name} · {self.subject.name} · {self.academic_year.name}"
 
     def clean(self):
-        from django.core.exceptions import ValidationError
+        super().clean()
         if self.pass_marks and self.full_marks and self.pass_marks > self.full_marks:
             raise ValidationError({'pass_marks': 'Pass marks cannot exceed full marks.'})
+
+
+class TeacherAssignment(models.Model):
+    teacher = models.ForeignKey(
+        'teachers.Teacher',
+        on_delete=models.CASCADE,
+        related_name='grade_assignments',
+    )
+    grade = models.ForeignKey(
+        Grade,
+        on_delete=models.CASCADE,
+        related_name='teacher_assignments',
+    )
+    subject = models.ForeignKey(
+        Subject,
+        on_delete=models.CASCADE,
+        related_name='teacher_assignments',
+    )
+
+    class Meta:
+        unique_together = ('teacher', 'grade', 'subject')
+        ordering = ['grade__grade_number', 'subject__name']
+
+    def __str__(self):
+        return f'{self.teacher} · {self.grade} · {self.subject}'
+
+    def clean(self):
+        if self.grade_id and self.subject_id and not self.subject.grades.filter(
+            pk=self.grade_id
+        ).exists():
+            raise ValidationError({
+                'subject': 'This subject is not offered in the selected grade.'
+            })

@@ -17,10 +17,10 @@ def notification_counts(request):
         notices = notices.filter(audience__in=['ALL', 'TEACHERS'])
     elif request.user.role == 'STUDENT':
         notices = notices.filter(audience__in=['ALL', 'STUDENTS'])
-        if hasattr(request.user, 'student_profile') and request.user.student_profile.section_id:
+        if hasattr(request.user, 'student_profile') and request.user.student_profile.grade_id:
             notices = notices.filter(
                 Q(target_grade__isnull=True)
-                | Q(target_grade_id=request.user.student_profile.section.class_obj_id)
+                | Q(target_grade_id=request.user.student_profile.grade_id)
             )
         else:
             notices = notices.filter(target_grade__isnull=True)

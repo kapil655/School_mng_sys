@@ -4,20 +4,56 @@ from django.utils import timezone
 from accounts.models import User
 from .models import (
     Budget, Expense, FeeCategory, FeeDiscount, FeeStructure, Fine,
-    Income, Invoice, Payment, StaffSalary, Supplier,
+    Income, Invoice, Payment, StaffSalary, StudentFeeRecord, Supplier,
 )
 
 
 class FeeCategoryForm(forms.ModelForm):
     class Meta:
         model = FeeCategory
-        fields = ['name']
+        fields = ['name', 'fee_type', 'amount', 'grade', 'is_optional']
         widgets = {
             'name': forms.TextInput(attrs={
                 'class': 'form-control',
                 'placeholder': 'e.g. Tuition Fee, Transport Fee, Exam Fee'
-            })
+            }),
+            'fee_type': forms.Select(attrs={'class': 'form-select'}),
+            'amount': forms.NumberInput(attrs={'class': 'form-control', 'step': '0.01', 'min': '0'}),
+            'grade': forms.Select(attrs={'class': 'form-select'}),
+            'is_optional': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
         }
+
+    def clean_amount(self):
+        amount = self.cleaned_data['amount']
+        if amount < 0:
+            raise forms.ValidationError('Amount cannot be negative.')
+        return amount
+
+
+class StudentFeeRecordForm(forms.ModelForm):
+    class Meta:
+        model = StudentFeeRecord
+        fields = [
+            'student', 'fee_category', 'amount_due', 'amount_paid',
+            'discount', 'late_fine', 'due_date', 'paid_date',
+        ]
+        widgets = {
+            'student': forms.Select(attrs={'class': 'form-select'}),
+            'fee_category': forms.Select(attrs={'class': 'form-select'}),
+            'amount_due': forms.NumberInput(attrs={'class': 'form-control', 'step': '0.01', 'min': '0'}),
+            'amount_paid': forms.NumberInput(attrs={'class': 'form-control', 'step': '0.01', 'min': '0'}),
+            'discount': forms.NumberInput(attrs={'class': 'form-control', 'step': '0.01', 'min': '0'}),
+            'late_fine': forms.NumberInput(attrs={'class': 'form-control', 'step': '0.01', 'min': '0'}),
+            'due_date': forms.DateInput(attrs={'class': 'form-control', 'type': 'date'}),
+            'paid_date': forms.DateInput(attrs={'class': 'form-control', 'type': 'date'}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['student'].queryset = User.objects.filter(
+            role=User.Role.STUDENT,
+            is_active=True,
+        ).order_by('first_name', 'last_name')
 
 
 class FeeStructureForm(forms.ModelForm):

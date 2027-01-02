@@ -3,12 +3,33 @@ import uuid
 
 from django.db import models
 from django.utils import timezone
-from academics.models import Class, AcademicYear
+from academics.models import AcademicYear, Class, Grade
 from accounts.models import User
 
 
 class FeeCategory(models.Model):
+    class FeeType(models.TextChoices):
+        ONE_TIME = 'ONE_TIME', 'One-time'
+        MONTHLY = 'MONTHLY', 'Monthly'
+        QUARTERLY = 'QUARTERLY', 'Quarterly'
+        ANNUAL = 'ANNUAL', 'Annual'
+        OPTIONAL = 'OPTIONAL', 'Optional'
+
     name = models.CharField(max_length=100)
+    fee_type = models.CharField(
+        max_length=12,
+        choices=FeeType.choices,
+        default=FeeType.ONE_TIME,
+    )
+    amount = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    grade = models.ForeignKey(
+        Grade,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='fee_categories',
+    )
+    is_optional = models.BooleanField(default=False)
 
     def __str__(self):
         return self.name
@@ -129,6 +150,59 @@ class Invoice(models.Model):
 
     def __str__(self):
         return f"Invoice #{self.id} - {self.student.get_full_name()} - {self.fee_structure.category.name}"
+
+
+class StudentFeeRecord(models.Model):
+    class Status(models.TextChoices):
+        UNPAID = 'UNPAID', 'Unpaid'
+        PARTIAL = 'PARTIAL', 'Partial'
+        PAID = 'PAID', 'Paid'
+        OVERDUE = 'OVERDUE', 'Overdue'
+
+    student = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        limit_choices_to={'role': 'STUDENT'},
+        related_name='fee_records',
+    )
+    fee_category = models.ForeignKey(
+        FeeCategory,
+        on_delete=models.CASCADE,
+        related_name='student_records',
+    )
+    amount_due = models.DecimalField(max_digits=10, decimal_places=2)
+    amount_paid = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    discount = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    late_fine = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    due_date = models.DateField()
+    paid_date = models.DateField(null=True, blank=True)
+    status = models.CharField(
+        max_length=10,
+        choices=Status.choices,
+        default=Status.UNPAID,
+    )
+
+    class Meta:
+        ordering = ['due_date', 'student__first_name']
+
+    def clean(self):
+        from django.core.exceptions import ValidationError
+        if self.amount_paid < 0 or self.discount < 0 or self.late_fine < 0:
+            raise ValidationError('Paid amount, discount, and late fine cannot be negative.')
+        if self.amount_paid > self.amount_due + self.late_fine - self.discount:
+            raise ValidationError({'amount_paid': 'Paid amount exceeds the amount owed.'})
+
+    def save(self, *args, **kwargs):
+        net_due = max(self.amount_due + self.late_fine - self.discount, 0)
+        if self.amount_paid >= net_due:
+            self.status = self.Status.PAID
+        elif self.amount_paid:
+            self.status = self.Status.PARTIAL
+        elif self.due_date < timezone.localdate():
+            self.status = self.Status.OVERDUE
+        else:
+            self.status = self.Status.UNPAID
+        super().save(*args, **kwargs)
 
 
 class Payment(models.Model):

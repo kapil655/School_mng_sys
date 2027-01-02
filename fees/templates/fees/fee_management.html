@@ -1,0 +1,84 @@
+{% extends 'accounts/base.html' %}
+{% block title %}Fee Management{% endblock %}
+{% block content %}
+<h3 class="mb-3">Fee Management</h3>
+<div class="row g-4 mb-4">
+    <div class="col-lg-5">
+        <div class="card shadow-sm h-100">
+            <div class="card-header bg-dark text-white">Create / Edit Fee Category</div>
+            <div class="card-body">
+                <form method="post" novalidate>
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="save_category">
+                    {% if category_form.instance.pk %}<input type="hidden" name="category_id" value="{{ category_form.instance.pk }}">{% endif %}
+                    {% if category_form.non_field_errors %}<div class="alert alert-danger">{{ category_form.non_field_errors }}</div>{% endif %}
+                    {% for field in category_form %}
+                        <div class="mb-3">
+                            {% if field.field.widget.input_type == 'checkbox' %}
+                                <div class="form-check">{{ field }} <label class="form-check-label" for="{{ field.id_for_label }}">{{ field.label }}</label></div>
+                            {% else %}
+                                <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}
+                            {% endif %}
+                            {% for error in field.errors %}<div class="small text-danger">{{ error }}</div>{% endfor %}
+                        </div>
+                    {% endfor %}
+                    <button class="btn btn-primary">Save category</button>
+                </form>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-7">
+        <div class="card shadow-sm h-100">
+            <div class="card-header bg-dark text-white">Create / Edit Student Fee Record</div>
+            <div class="card-body">
+                <form method="post" novalidate>
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="save_record">
+                    {% if record_form.instance.pk %}<input type="hidden" name="record_id" value="{{ record_form.instance.pk }}">{% endif %}
+                    {% if record_form.non_field_errors %}<div class="alert alert-danger">{{ record_form.non_field_errors }}</div>{% endif %}
+                    <div class="row">
+                        {% for field in record_form %}
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}
+                                {% for error in field.errors %}<div class="small text-danger">{{ error }}</div>{% endfor %}
+                            </div>
+                        {% endfor %}
+                    </div>
+                    <button class="btn btn-primary">Save fee record</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+<div class="card shadow-sm mb-4">
+    <div class="card-header">Fee categories</div>
+    <div class="table-responsive"><table class="table table-hover align-middle mb-0">
+        <thead class="table-light"><tr><th>Name</th><th>Type</th><th>Grade</th><th>Amount</th><th>Optional</th><th>Actions</th></tr></thead>
+        <tbody>
+        {% for category in categories %}
+            <tr><td>{{ category.name }}</td><td>{{ category.get_fee_type_display }}</td><td>{{ category.grade|default:"All grades" }}</td><td>{{ category.amount }}</td><td>{{ category.is_optional|yesno:"Yes,No" }}</td>
+                <td><a class="btn btn-sm btn-outline-primary" href="?edit_category={{ category.pk }}">Edit</a>
+                    <form method="post" action="{% url 'fees:management_category_delete' category.pk %}" class="d-inline" onsubmit="return confirm('Remove this category? It is only allowed when not used by a fee structure.');">{% csrf_token %}<button class="btn btn-sm btn-outline-danger">Delete</button></form>
+                </td>
+            </tr>
+        {% empty %}<tr><td colspan="6" class="text-center text-muted">No fee categories.</td></tr>{% endfor %}
+        </tbody>
+    </table></div>
+</div>
+<div class="card shadow-sm">
+    <div class="card-header">Student fee records</div>
+    <div class="table-responsive"><table class="table table-hover align-middle mb-0">
+        <thead class="table-light"><tr><th>Student</th><th>Category</th><th>Grade</th><th>Due</th><th>Paid</th><th>Discount / Fine</th><th>Due date</th><th>Status</th><th>Actions</th></tr></thead>
+        <tbody>
+        {% for record in records %}
+            <tr><td>{{ record.student.get_full_name }}</td><td>{{ record.fee_category.name }}</td><td>{{ record.fee_category.grade|default:"—" }}</td><td>{{ record.amount_due }}</td><td>{{ record.amount_paid }}</td><td>{{ record.discount }} / {{ record.late_fine }}</td><td>{{ record.due_date|date:"M d, Y" }}</td>
+                <td><span class="badge {% if record.status == 'PAID' %}bg-success{% elif record.status == 'OVERDUE' %}bg-danger{% else %}bg-warning text-dark{% endif %}">{{ record.get_status_display }}</span></td>
+                <td><a class="btn btn-sm btn-outline-primary" href="?edit_record={{ record.pk }}">Edit</a>
+                    <form method="post" action="{% url 'fees:management_record_delete' record.pk %}" class="d-inline" onsubmit="return confirm('Delete this fee record?');">{% csrf_token %}<button class="btn btn-sm btn-outline-danger">Delete</button></form>
+                </td>
+            </tr>
+        {% empty %}<tr><td colspan="9" class="text-center text-muted">No student fee records.</td></tr>{% endfor %}
+        </tbody>
+    </table></div>
+</div>
+{% endblock %}

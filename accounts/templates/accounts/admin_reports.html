@@ -13,6 +13,7 @@
     <div class="col-sm-6 col-lg-4"><div class="card shadow-sm h-100"><div class="card-body"><div class="text-muted">Blocked users</div><strong class="fs-2 text-danger">{{ blocked_count }}</strong></div></div></div>
 </div>
 <div class="mt-4 d-flex gap-2 flex-wrap">
+    <a class="btn btn-outline-primary" href="{% url 'fees:management' %}">Fee management</a>
     <a class="btn btn-outline-primary" href="{% url 'reports:dashboard' %}">Detailed reports</a>
     <a class="btn btn-outline-primary" href="{% url 'reports:attendance_csv' %}">Download attendance CSV</a>
     <a class="btn btn-outline-primary" href="{% url 'reports:fees_csv' %}">Download fees CSV</a>

@@ -1,0 +1,24 @@
+{% extends 'students/base.html' %}
+{% block title %}{{ grade_label }} Subjects{% endblock %}
+{% block page_title %}{{ grade_label }} · Subjects{% endblock %}
+{% block students_content %}
+<div class="row g-3">
+    {% for subject in subjects %}
+        <div class="col-md-6 col-xl-4">
+            <div class="card shadow-sm h-100">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between gap-2">
+                        <h5 class="card-title">{{ subject.name }}</h5>
+                        {% if subject.is_elective %}<span class="badge bg-warning text-dark">Elective</span>{% else %}<span class="badge bg-primary">Compulsory</span>{% endif %}
+                    </div>
+                    <p class="text-muted mb-1">{{ subject.code }}</p>
+                    {% if subject.stream %}<span class="badge bg-info text-dark">{{ subject.get_stream_display }}</span>{% endif %}
+                    {% if subject.description %}<p class="mt-2 mb-0">{{ subject.description }}</p>{% endif %}
+                </div>
+            </div>
+        </div>
+    {% empty %}
+        <div class="col-12"><div class="alert alert-info">No curriculum subjects are assigned to {{ grade_label }} yet. Contact the school administrator.</div></div>
+    {% endfor %}
+</div>
+{% endblock %}

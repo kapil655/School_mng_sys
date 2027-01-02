@@ -31,7 +31,7 @@ def _ensure_role_profile(user):
 
     elif user.role == 'STUDENT':
         from students.models import Student
-        from academics.models import Section, AcademicYear, ClassSubject
+        from academics.models import Section, AcademicYear, ClassSubject, Grade
 
         student, _ = Student.objects.get_or_create(
             user=user,
@@ -44,9 +44,13 @@ def _ensure_role_profile(user):
 
         if selected_class and current_year:
             default_section = Section.objects.filter(class_obj=selected_class).first()
+            grade = Grade.objects.filter(
+                grade_number=selected_class.order
+            ).first()
             if default_section:
                 student.section = default_section
                 student.academic_year = current_year
+                student.grade = grade
                 student.save()
             if selected_elective:
                 ClassSubject.objects.get_or_create(

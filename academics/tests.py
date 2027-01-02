@@ -1,8 +1,10 @@
 from datetime import date
 
+from django.core.exceptions import ValidationError
+from django.db import transaction
 from django.test import TestCase
 
-from .models import AcademicYear
+from .models import AcademicYear, Grade, Subject
 
 
 class AcademicYearCurrentTests(TestCase):
@@ -24,6 +26,31 @@ class AcademicYearCurrentTests(TestCase):
             AcademicYear.objects.filter(is_current=True).count(),
             1,
         )
+
+
+class CurriculumGradeTests(TestCase):
+    def test_elective_subject_cannot_be_assigned_to_grades_one_through_eight(self):
+        primary_grade = Grade.objects.create(grade_number=8)
+        secondary_grade = Grade.objects.create(grade_number=9)
+        elective = Subject.objects.create(
+            name='Optional Mathematics',
+            code='OPT-MATH-TEST',
+            is_elective=True,
+            is_compulsory=False,
+        )
+
+        with self.assertRaises(ValidationError):
+            with transaction.atomic():
+                elective.grades.add(primary_grade)
+
+        elective.grades.add(secondary_grade)
+        self.assertTrue(elective.grades.filter(pk=secondary_grade.pk).exists())
+
+    def test_grade_form_validation_limits_grade_numbers_to_one_through_twelve(self):
+        grade = Grade(grade_number=13)
+
+        with self.assertRaises(ValidationError):
+            grade.full_clean()
 
     def test_get_current_selects_year_containing_today(self):
         AcademicYear.objects.create(

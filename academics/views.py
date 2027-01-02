@@ -7,8 +7,15 @@ from django.contrib import messages
 from django.db.models import Count
 from django.shortcuts import redirect
 
-from .models import AcademicYear, Class, Section, Subject, ClassSubject
-from .forms import AcademicYearForm, ClassForm, SectionForm, SubjectForm, ClassSubjectForm
+from .models import AcademicYear, Class, Section, Subject, ClassSubject, TeacherAssignment
+from .forms import (
+    AcademicYearForm,
+    ClassForm,
+    SectionForm,
+    SubjectForm,
+    ClassSubjectForm,
+    TeacherAssignmentForm,
+)
 
 
 class AdminRequiredMixin(UserPassesTestMixin):
@@ -262,7 +269,7 @@ from .models import ClassSubject
 from teachers.models import Teacher
 
 
-class TeacherAssignmentView(View):
+class TeacherAssignmentView(LoginRequiredMixin, AdminRequiredMixin, View):
     def get(self, request):
         teachers = Teacher.objects.select_related('user').order_by('user__first_name')
         class_subjects = ClassSubject.objects.select_related(
@@ -282,3 +289,54 @@ class TeacherAssignmentView(View):
         teacher.assigned_classes.set(selected_ids)
         messages.success(request, f"✅ Assigned {len(selected_ids)} subject(s) to {teacher.user.get_full_name()}.")
         return redirect('academics:teacher_assignments')
+
+
+class GradeTeacherAssignmentListView(
+    LoginRequiredMixin, AdminRequiredMixin, ListView
+):
+    model = TeacherAssignment
+    template_name = 'academics/grade_teacher_assignment_list.html'
+    context_object_name = 'assignments'
+
+    def get_queryset(self):
+        return TeacherAssignment.objects.select_related(
+            'teacher__user', 'grade', 'subject'
+        )
+
+
+class GradeTeacherAssignmentCreateView(
+    LoginRequiredMixin, AdminRequiredMixin, CreateView
+):
+    model = TeacherAssignment
+    form_class = TeacherAssignmentForm
+    template_name = 'academics/grade_teacher_assignment_form.html'
+    success_url = reverse_lazy('academics:grade_teacher_assignment_list')
+
+    def form_valid(self, form):
+        messages.success(self.request, 'Grade teacher assignment created.')
+        return super().form_valid(form)
+
+
+class GradeTeacherAssignmentUpdateView(
+    LoginRequiredMixin, AdminRequiredMixin, UpdateView
+):
+    model = TeacherAssignment
+    form_class = TeacherAssignmentForm
+    template_name = 'academics/grade_teacher_assignment_form.html'
+    success_url = reverse_lazy('academics:grade_teacher_assignment_list')
+
+    def form_valid(self, form):
+        messages.success(self.request, 'Grade teacher assignment updated.')
+        return super().form_valid(form)
+
+
+class GradeTeacherAssignmentDeleteView(
+    LoginRequiredMixin, AdminRequiredMixin, DeleteView
+):
+    model = TeacherAssignment
+    template_name = 'academics/grade_teacher_assignment_confirm_delete.html'
+    success_url = reverse_lazy('academics:grade_teacher_assignment_list')
+
+    def form_valid(self, form):
+        messages.success(self.request, 'Grade teacher assignment removed.')
+        return super().form_valid(form)

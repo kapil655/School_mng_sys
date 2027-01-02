@@ -24,11 +24,12 @@ from .decorators import role_required
 from .forms import (
     LoginForm, ProfileForm, RegisterForm, UserForm,
     get_teacher_class_subjects, TeacherForm, StudentForm,
-    GradeForm, HomeworkForm, TestForm, MarksForm,
-    NoticeForm, ExamScheduleForm, SchoolEventForm,
+    GradeForm, HomeworkForm, TestForm, ResultMarksForm,
 )
 from .models import Profile, User
 from timetable.forms import PeriodForm
+from exams.forms import ExamScheduleForm
+from notices.forms import NoticeForm, SchoolEventForm
 
 
 # ============================================================
@@ -41,6 +42,9 @@ def login_view(request):
     form = LoginForm(request, data=request.POST or None)
     if request.method == 'POST' and form.is_valid():
         user = form.get_user()
+        if user.is_currently_blocked():
+            messages.error(request, 'This account is currently blocked. Contact an administrator.')
+            return render(request, 'accounts/login.html', {'form': form})
         login(request, user)
         messages.success(request, f"Welcome back, {user.first_name or user.email}!")
         return redirect(request.GET.get('next') or 'accounts:dashboard')
@@ -75,12 +79,17 @@ def register_view(request):
                     class_obj = getattr(user, '_selected_class', None)
                     section = class_obj.sections.first() if class_obj else None
                     current_year = AcademicYear.get_current()
+                    from academics.models import Grade
+                    grade = Grade.objects.filter(
+                        grade_number=class_obj.order
+                    ).first() if class_obj else None
 
                     student, created = Student.objects.get_or_create(
                         user=user,
                         defaults={
                             'section': section,
                             'academic_year': current_year,
+                            'grade': grade,
                             'roll_number': f"C{user.id}R1",
                         },
                     )
@@ -91,6 +100,9 @@ def register_view(request):
                             updated = True
                         if current_year and student.academic_year != current_year:
                             student.academic_year = current_year
+                            updated = True
+                        if grade and student.grade != grade:
+                            student.grade = grade
                             updated = True
                         if updated:
                             student.save()
@@ -316,7 +328,7 @@ def publish_marks(request):
         if result.submission.status != ExamMarkSubmission.Status.APPROVED:
             messages.error(request, 'Only results from approved submissions can be edited.')
             return redirect('accounts:publish_marks')
-        form = MarksForm(request.POST, instance=result)
+        form = ResultMarksForm(request.POST, instance=result)
         if form.is_valid():
             form.save()
             messages.success(request, 'Marks updated successfully.')
@@ -325,10 +337,10 @@ def publish_marks(request):
             )
         rows = [{
             'result': item,
-            'form': form if item.pk == result.pk else MarksForm(instance=item),
+            'form': form if item.pk == result.pk else ResultMarksForm(instance=item),
         } for item in results]
     else:
-        rows = [{'result': item, 'form': MarksForm(instance=item)} for item in results]
+        rows = [{'result': item, 'form': ResultMarksForm(instance=item)} for item in results]
 
     return render(request, 'accounts/publish_marks.html', {
         'rows': rows,
@@ -553,43 +565,56 @@ def delete_teacher(request, pk):
 
 @role_required('SUPER_ADMIN', 'ADMIN', 'PRINCIPAL')
 def all_grades(request):
-    from academics.models import Class
+    from academics.models import Grade
 
-    grades = Class.objects.annotate(
-        student_count=Count('sections__students', distinct=True),
-        teacher_count=Count('class_subjects__teachers', distinct=True),
+    edit_id = request.POST.get('grade_id') if request.method == 'POST' else None
+    edit_instance = (
+        get_object_or_404(Grade, pk=edit_id)
+        if edit_id and edit_id.isdigit()
+        else None
+    )
+    form = GradeForm(request.POST or None, instance=edit_instance)
+    if request.method == 'POST' and form.is_valid():
+        form.save()
+        messages.success(request, 'Grade saved successfully.')
+        return redirect('accounts:all_grades')
+    grades = Grade.objects.annotate(
+        student_count=Count('students', distinct=True),
     ).prefetch_related(
         'sections',
-        'class_subjects__subject',
-        'class_subjects__teachers__user',
-    ).order_by('order', 'name')
-    return render(request, 'accounts/all_grades.html', {'grades': grades})
+        'teacher_assignments__teacher__user',
+        'teacher_assignments__subject',
+    ).order_by('grade_number')
+    editing_grade_id = request.GET.get('edit')
+    editing_grade = None
+    if editing_grade_id and editing_grade_id.isdigit():
+        editing_grade = get_object_or_404(Grade, pk=editing_grade_id)
+        form = GradeForm(instance=editing_grade)
+    return render(request, 'accounts/all_grades.html', {
+        'grades': grades,
+        'form': form,
+        'editing_grade': editing_grade,
+    })
 
 
 @role_required('SUPER_ADMIN', 'ADMIN', 'PRINCIPAL')
 def add_grade(request):
-    return _admin_form(
-        request, GradeForm, 'accounts/grade_form.html', 'accounts:all_grades'
-    )
+    return redirect('accounts:all_grades')
 
 
 @role_required('SUPER_ADMIN', 'ADMIN', 'PRINCIPAL')
 def edit_grade(request, pk):
-    from academics.models import Class
+    from academics.models import Grade
 
-    grade = get_object_or_404(Class, pk=pk)
-    return _admin_form(
-        request, GradeForm, 'accounts/grade_form.html',
-        'accounts:all_grades', instance=grade,
-    )
+    return redirect(f"{reverse('accounts:all_grades')}?edit={get_object_or_404(Grade, pk=pk).pk}")
 
 
 @role_required('SUPER_ADMIN', 'ADMIN', 'PRINCIPAL')
 @require_http_methods(['POST'])
 def delete_grade(request, pk):
-    from academics.models import Class
+    from academics.models import Grade
 
-    grade = get_object_or_404(Class, pk=pk)
+    grade = get_object_or_404(Grade, pk=pk)
     grade.delete()
     messages.success(request, 'Grade/Class deleted.')
     return redirect('accounts:all_grades')
@@ -685,7 +710,9 @@ def delete_test(request, pk):
 def manage_students(request):
     search = request.GET.get('q', '').strip()
     students = Student.objects.select_related(
-        'user', 'section__class_obj', 'academic_year'
+        'user', 'section__class_obj', 'academic_year', 'grade'
+    ).filter(
+        user__is_active=True,
     ).order_by('roll_number')
     if search:
         students = students.filter(

@@ -6,6 +6,7 @@
     <div>
         <h3 class="mb-0 fw-bold">Welcome, {{ student.user.get_full_name }}</h3>
         <small class="text-muted">
+            {% if student.grade %}<strong>Grade {{ student.grade.grade_number }}</strong> · {% endif %}
             Roll #{{ student.roll_number }} 
             {% if student.section %} · {{ student.section }}{% endif %}
             · Today: {{ today }}
@@ -74,7 +75,9 @@
             <div class="card-header bg-primary text-white">📚 Academic & Library</div>
             <div class="card-body d-grid gap-2">
                 <a class="btn btn-outline-primary btn-sm" href="{% url 'students:my_class' %}">🏫 My Class</a>
-                <a class="btn btn-outline-primary btn-sm" href="{% url 'students:my_subjects' %}">📖 My Subjects</a>
+                <a class="btn btn-outline-primary btn-sm" href="{% url 'students:student_subjects' %}">📖 My Subjects</a>
+                <a class="btn btn-outline-primary btn-sm" href="{% url 'students:student_teachers' %}">👩‍🏫 My Teachers</a>
+                <a class="btn btn-outline-primary btn-sm" href="{% url 'students:student_classmates' %}">👥 Classmates</a>
                 <a class="btn btn-outline-primary btn-sm" href="{% url 'timetable:student_schedule' %}">📅 My Timetable</a>
                 
                 <hr class="my-1">

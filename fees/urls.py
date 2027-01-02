@@ -52,6 +52,9 @@ urlpatterns = [
     path('accountant/profile/', views.AccountantProfileView.as_view(), name='accountant_profile'),
 
     # Admin / accountant
+    path('management/', views.fee_management, name='management'),
+    path('management/categories/<int:pk>/delete/', views.delete_fee_category, name='management_category_delete'),
+    path('management/records/<int:pk>/delete/', views.delete_student_fee_record, name='management_record_delete'),
     path('categories/', views.FeeCategoryListView.as_view(), name='category_list'),
     path('categories/add/', views.FeeCategoryCreateView.as_view(), name='category_add'),
 
